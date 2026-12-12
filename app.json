@@ -1,0 +1,67 @@
+{
+  "expo": {
+    "name": "Priche",
+    "slug": "priche",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.priche.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Priche uses the camera to photograph dishes and grocery receipts.",
+        "NSPhotoLibraryUsageDescription": "Priche lets you choose photos of dishes and receipts."
+      },
+      "buildNumber": "1"
+    },
+    "android": {
+      "package": "be.priche.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#2E3826"
+      },
+      "permissions": [
+        "CAMERA"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Priche"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-secure-store",
+      "expo-localization",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Priche uses the camera to photograph dishes and grocery receipts.",
+          "photosPermission": "Priche lets you choose photos of dishes and receipts."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2E3826"
+        }
+      ]
+    ],
+    "scheme": "priche",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F3EEE6"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "044de612-a077-458a-931b-be65db53e896"
+      },
+      "appStoreId": "6742647494"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
+  }
+}
