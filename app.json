@@ -62,6 +62,7 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
-    }
+    },
+    "owner": "henock1708s-team"
   }
 }
