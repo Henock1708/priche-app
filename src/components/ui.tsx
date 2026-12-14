@@ -85,14 +85,29 @@ export function Field({ label, value, onChangeText, multiline, placeholder, keyb
   );
 }
 
-export function Note({ title, text, icon }: { title: string; text: string; icon?: React.ReactNode }) {
-  return (
+// Long texts (nutritionist guidelines, notes) show a short preview; tap to read everything.
+const PREVIEW_LINES = 3;
+const isLong = (text: string) => text.length > 160 || text.split('\n').length > PREVIEW_LINES;
+
+export function Note({ title, text, icon, full }: { title: string; text: string; icon?: React.ReactNode; full?: boolean }) {
+  const long = !full && isLong(text);
+  const [open, setOpen] = React.useState(false);
+  const body = (
     <View style={{ flexDirection: 'row', gap: 10, backgroundColor: colors.sand, borderRadius: radius.md, padding: 12 }}>
       {icon || <Icon name="leaf" color={colors.green} />}
-      <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.ink }}>
-        <Text style={{ fontFamily: fonts.sansBold }}>{t(title)}</Text> · {text}
-      </Text>
+      <View style={{ flex: 1, gap: 6 }}>
+        <Text numberOfLines={long && !open ? PREVIEW_LINES : undefined} style={{ fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.ink }}>
+          <Text style={{ fontFamily: fonts.sansBold }}>{t(title)}</Text> · {long && !open ? text.replace(/\s*\n+\s*/g, ' ') : text}
+        </Text>
+        {long ? <Text style={{ fontFamily: fonts.sansBold, fontSize: 13, color: colors.green }}>{open ? t('See less') : t('See more')}</Text> : null}
+      </View>
     </View>
+  );
+  if (!long) return body;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${t(title)}, ${open ? t('See less') : t('See more')}`} accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)}>
+      {body}
+    </Pressable>
   );
 }
 

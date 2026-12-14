@@ -248,4 +248,6 @@ export const fr: Record<string, string> = {
   'NEVER ON THE PLATE': 'JAMAIS DANS L’ASSIETTE',
   'SPICE LEVEL': 'NIVEAU D’ÉPICES',
   'Something changed? Tell Priche and we update it for your chef.': 'Quelque chose a changé ? Dites-le à Priche et nous le mettons à jour pour votre chef.',
+  'See more': 'Voir plus',
+  'See less': 'Voir moins',
 };
