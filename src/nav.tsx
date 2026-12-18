@@ -2,12 +2,14 @@ import React, { createContext, useContext, useState } from 'react';
 
 // Minimal stack navigation: tabs at the root, screens pushed on top.
 export type Route =
-  | { name: 'Today' } | { name: 'Players' } | { name: 'Recipes' } | { name: 'Receipts' }
+  | { name: 'Today' } | { name: 'Players' } | { name: 'Recipes' }
   | { name: 'Visit'; id: string } | { name: 'Player'; id: string } | { name: 'AddDish'; visitId: string; recipeId?: string }
   | { name: 'Recipe'; id: string; pickFor?: string }
   | { name: 'NutriPlayers' } | { name: 'NutriReview' } | { name: 'NutriPlayer'; id: string } | { name: 'NutriNotes' }
   | { name: 'ClientHome' } | { name: 'ClientMeals' } | { name: 'ClientPayments' } | { name: 'ClientProfile' }
-  | { name: 'Request' } | { name: 'Pay'; id: string };
+  | { name: 'Request' } | { name: 'Pay'; id: string } | { name: 'ClientPrefs' } | { name: 'ClientAway' }
+  | { name: 'ChefMonth' }
+  | { name: 'AdminPlanning' } | { name: 'AdminRequests' } | { name: 'AdminOverview' } | { name: 'AdminVisit'; id: string };
 
 type Nav = { route: Route; push: (r: Route) => void; back: () => void; tab: (r: Route) => void; canGoBack: boolean };
 const Ctx = createContext<Nav | null>(null);

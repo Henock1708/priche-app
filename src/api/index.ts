@@ -4,7 +4,7 @@
 // Screens read from the local store synchronously; loads and changes refresh it and re-render.
 import { Linking, Platform } from 'react-native';
 import * as mock from '../data/mock';
-import { Dish, Invoice, Meal, NutriNote, Player, Recipe, Role, User, Visit } from '../data/types';
+import { AwayReason, ChefMonth, Dish, Invoice, Meal, NutriNote, Overview, Planning, PlanRow, Player, Recipe, Role, User, Verdict, Visit } from '../data/types';
 import { http, setToken, getStoredToken } from './http';
 import { registerPhone, unregisterPhone } from '../notifications';
 
@@ -45,6 +45,7 @@ async function loadAll() {
       session.role === 'client' ? Promise.resolve([]) : http<NutriNote[]>('GET', '/v1/notes'),
     ]);
     replace(store.players, players); replace(store.visits, visits); replace(store.dishes, dishes); replace(store.notes, notes);
+    config = await http<typeof config>('GET', '/v1/config').catch(() => config);
     if (session.role === 'client') replace(store.invoices, await http<Invoice[]>('GET', '/v1/invoices'));
     else replace(store.recipes, await http<Recipe[]>('GET', '/v1/recipes'));
     loadedOnce = true;
@@ -56,10 +57,10 @@ export const refresh = loadAll;
 export type SignInResult = { user: User } | { needsNewPassword: true; setupToken: string };
 
 // In the web preview the role is picked on the login screen. In the real app the account decides.
-export async function signIn(email: string, password: string, previewRole: Role = 'chef'): Promise<SignInResult> {
+export async function signIn(email: string, password: string, previewRole: Role | 'admin' = 'chef'): Promise<SignInResult> {
   if (!REMOTE) {
     if (!email.includes('@') || password.length < 4) throw new Error('Check your email and password.');
-    const base = previewRole === 'nutritionist' ? mock.demoNutri : previewRole === 'client' ? mock.demoClient : mock.demoChef;
+    const base = previewRole === 'admin' ? mock.demoAdmin : previewRole === 'nutritionist' ? mock.demoNutri : previewRole === 'client' ? mock.demoClient : mock.demoChef;
     session = { ...base, email }; emit();
     return { user: session };
   }
@@ -76,7 +77,7 @@ export async function choosePassword(setupToken: string, password: string) {
 
 async function startSession(token: string, u: any) {
   await setToken(token);
-  session = { id: u.id, name: u.name, email: u.email, role: u.role, playerId: u.role === 'client' ? u.id : undefined };
+  session = { id: u.id, name: u.name, email: u.email, role: u.role, admin: !!u.admin, playerId: u.role === 'client' ? u.id : undefined };
   emit();
   await loadAll();
   registerPhone(); // asks permission once, then keeps the phone address up to date
@@ -173,4 +174,98 @@ export async function payInvoice(id: string, method: string) {
   }
   await new Promise((r) => setTimeout(r, 900));
   const i = getInvoice(id); if (i) { i.status = 'Paid'; i.paidOn = today(); i.method = method; } emit();
+}
+
+
+// ---- WhatsApp with Priche (no chat inside the app: it opens WhatsApp)
+let config: { whatsapp?: string } = REMOTE ? {} : { whatsapp: '32470000000' };
+export const hasWhatsApp = () => !!config.whatsapp;
+export async function openWhatsApp(text = '') {
+  if (!config.whatsapp) throw new Error('WhatsApp is not set up yet. Ask the Priche team.');
+  const url = `https://wa.me/${config.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+  if (Platform.OS === 'web') window.open(url, '_blank'); else await Linking.openURL(url);
+}
+
+// ---- client: feedback on a dish, own preferences, absence mode
+export async function rateDish(id: string, verdict: Verdict | null, comment: string) {
+  if (REMOTE) { const d = await http<Dish>('PATCH', `/v1/dishes/${id}/verdict`, { verdict, comment }); Object.assign(store.dishes.find((x) => x.id === id) || {}, d); emit(); return; }
+  const d = store.dishes.find((x) => x.id === id); if (d) { d.clientVerdict = verdict || undefined; d.clientComment = comment.trim() || undefined; } emit();
+}
+export type Prefs = { allergies: string[]; neverOnThePlate: string; alsoLoves: string; favouriteDishes: string; matchDayFood: string };
+export async function savePreferences(playerId: string, p: Prefs) {
+  if (REMOTE) { await http('PATCH', '/v1/me/preferences', p); await loadAll(); return; }
+  const x = getPlayer(playerId); if (!x) return;
+  const lines = (v: string) => v.split(/\n|,|;/).map((y) => y.trim()).filter(Boolean);
+  Object.assign(x, { allergies: p.allergies, neverOnThePlate: lines(p.neverOnThePlate), alsoLoves: p.alsoLoves, favouriteDishes: p.favouriteDishes || undefined, matchDayFood: p.matchDayFood || undefined });
+  emit();
+}
+export async function setAway(playerId: string, away: { from: string; until: string; reason: AwayReason } | null) {
+  if (REMOTE) { await http('PATCH', '/v1/me/away', away || {}); await loadAll(); return; }
+  const x = getPlayer(playerId); if (x) Object.assign(x, { awayFrom: away?.from, awayUntil: away?.until, awayReason: away?.reason }); emit();
+}
+
+// ---- chef: visits of the month, for their invoice
+export async function chefMonth(month: string): Promise<ChefMonth> {
+  if (REMOTE) return http<ChefMonth>('GET', `/v1/chef/month?month=${month}`);
+  const visits = store.visits.filter((v) => v.date.startsWith(month) && (!v.requestStatus || v.requestStatus === 'Confirmed') && (v.chefIds?.length ? v.chefIds.includes(session!.id) : v.playerIds.some((p) => mock.usualChef[p] === session!.id)))
+    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
+    .map((v) => ({ id: v.id, date: v.date, time: v.time, meal: v.meal, people: v.people, clients: playersOf(v).map((p) => p.name), city: v.city || playersOf(v)[0]?.city, done: v.done, past: v.date <= today() }));
+  return { month, visits, total: visits.length, done: visits.filter((v) => v.past).length, people: visits.reduce((n, v) => n + v.people, 0) };
+}
+
+// ---- admin side (Team role Admin)
+const fromServer = <X,>(path: string) => http<X>('GET', path);
+function mockRow(v: Visit): PlanRow {
+  const ps = playersOf(v);
+  const chefIds = v.chefIds?.length ? v.chefIds : [...new Set(ps.map((p) => mock.usualChef[p.id]).filter(Boolean))];
+  const away = ps.map((p) => (p.awayFrom && v.date >= p.awayFrom && v.date <= (p.awayUntil || p.awayFrom) ? p.awayReason : undefined)).find(Boolean);
+  return {
+    id: v.id, date: v.date, time: v.time, meal: v.meal, people: v.people, clients: ps.map((p) => ({ id: p.id, name: p.name })),
+    chefIds, chefNames: chefIds.map((id) => mock.chefs.find((c) => c.id === id)?.name || '?'), chefPicked: !!v.chefIds?.length,
+    city: v.city || ps[0]?.city, oneOff: !!v.city, requestStatus: v.requestStatus, requestedBy: v.requestedBy, requestNote: v.requestNote, instructions: v.instructions,
+    done: v.done, away, dishes: dishesOfVisit(v.id).length, amount: v.requestStatus && v.requestStatus !== 'Confirmed' ? 0 : 225 + 30 + Math.max(0, (v.extraGuests || 0)) * 30,
+  };
+}
+const byTime = (a: PlanRow, b: PlanRow) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''));
+const isOpen = (r: PlanRow) => r.requestStatus === 'Requested' || r.requestStatus === 'Checking with chef';
+const confirmed = (r: PlanRow) => !r.requestStatus || r.requestStatus === 'Confirmed';
+
+export async function adminPlanning(from: string, to: string): Promise<Planning> {
+  if (REMOTE) return fromServer<Planning>(`/v1/admin/planning?from=${from}&to=${to}`);
+  return { visits: store.visits.filter((v) => v.date >= from && v.date <= to).map(mockRow).sort(byTime), chefs: mock.chefs };
+}
+export async function adminRequests(): Promise<{ open: PlanRow[]; answered: PlanRow[] }> {
+  if (REMOTE) return fromServer('/v1/admin/requests');
+  const rows = store.visits.filter((v) => v.requestStatus).map(mockRow).sort(byTime);
+  return { open: rows.filter(isOpen), answered: rows.filter((r) => !isOpen(r) && r.date >= today()) };
+}
+export async function adminOverview(): Promise<Overview> {
+  if (REMOTE) return fromServer<Overview>('/v1/admin/overview');
+  const t = today(); const month = t.slice(0, 7);
+  const rows = store.visits.map(mockRow);
+  const inMonth = rows.filter((r) => r.date.startsWith(month) && confirmed(r));
+  const perChef = new Map<string, number>();
+  inMonth.filter((r) => r.date <= t).forEach((r) => r.chefIds.forEach((id) => perChef.set(id, (perChef.get(id) || 0) + 1)));
+  return {
+    month,
+    figures: { visitsDone: inMonth.filter((r) => r.date <= t).length, visitsPlanned: inMonth.length, activePlayers: store.players.length, revenue: inMonth.reduce((n, r) => n + r.amount, 0), openRequests: rows.filter(isOpen).length },
+    chefs: [...perChef].map(([id, visits]) => ({ id, name: mock.chefs.find((c) => c.id === id)?.name || '?', visits })).sort((a, b) => b.visits - a.visits),
+    alerts: {
+      noDish: rows.filter((r) => r.date < t && r.dishes === 0 && confirmed(r)),
+      openRequests: rows.filter(isOpen),
+      awayButVisit: rows.filter((r) => r.date >= t && r.away && confirmed(r)),
+      noChef: rows.filter((r) => r.date >= t && !r.chefIds.length && confirmed(r)),
+    },
+  };
+}
+export type AdminPatch = { chefId?: string | null; requestStatus?: PlanRow['requestStatus']; time?: string; city?: string };
+export async function adminUpdateVisit(id: string, patch: AdminPatch): Promise<PlanRow> {
+  if (REMOTE) { const r = await http<PlanRow>('PATCH', `/v1/admin/visits/${id}`, patch); loadAll().catch(() => {}); return r; }
+  const v = getVisit(id)!;
+  if (patch.chefId !== undefined) v.chefIds = patch.chefId ? [patch.chefId] : [];
+  if (patch.requestStatus) v.requestStatus = patch.requestStatus;
+  if (patch.time !== undefined) v.time = patch.time || undefined;
+  if (patch.city !== undefined) v.city = patch.city || undefined;
+  emit();
+  return mockRow(v);
 }

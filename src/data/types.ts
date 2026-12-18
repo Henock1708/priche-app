@@ -9,6 +9,7 @@ export interface User {
   email: string; // Team › Email
   role: Role; // Team › Role
   playerId?: string; // for a client account: their Clients record
+  admin?: boolean; // Team › Role = Admin: sees the admin side
 }
 
 export interface Player {
@@ -29,7 +30,14 @@ export interface Player {
   chefNotes?: string; // Clients › Chef notes (only field chefs edit)
   temporaryUntil?: string; // Clients › Temporary access until (when the viewer is a replacement chef)
   coveringFor?: string; // usual chef's name, when the viewer is a replacement
+  city?: string; // Clients › City
+  awayFrom?: string; // Clients › Away from (absence mode)
+  awayUntil?: string; // Clients › Away until
+  awayReason?: AwayReason; // Clients › Away reason
+  alsoLoves?: string; // Clients › Also loves (raw text, client only)
 }
+
+export type AwayReason = 'Holidays' | 'Training camp' | 'National team' | 'Other';
 
 export type Meal = 'Lunch' | 'Dinner' | 'Snack';
 export type Service = 'Served fresh' | 'Meal prep';
@@ -51,6 +59,8 @@ export interface Visit {
   requestedBy?: 'Client (app)' | 'Priche team'; // Visits › Requested by
   extraGuests?: number; // people beyond the player(s)
   requestNote?: string; // Visits › Client request note
+  chefIds?: string[]; // Visits › Chef (team), empty = the client's usual chef
+  city?: string; // Visits › City (one-off job elsewhere)
 }
 
 export interface NutriNote {
@@ -99,6 +109,32 @@ export interface Dish {
   recipeId?: string; // Dishes cooked › Recipe from library
   chefNotes?: string; // Dishes cooked › Chef notes
   reviewComment?: string; // Dishes cooked › Nutritionist comments
+  clientVerdict?: Verdict; // Dishes cooked › Client verdict
+  clientComment?: string; // Dishes cooked › Client comment
+}
+
+export type Verdict = 'Loved it' | 'Good' | 'Not for me';
+
+// ---- admin side
+export type RequestStatus = NonNullable<Visit['requestStatus']>;
+export interface PlanRow {
+  id: string; date: string; time?: string; meal: Meal; people: number;
+  clients: { id: string; name: string }[];
+  chefIds: string[]; chefNames: string[]; chefPicked: boolean;
+  city?: string; oneOff: boolean;
+  requestStatus?: RequestStatus; requestedBy?: string; requestNote?: string; requestedOn?: string; instructions?: string;
+  done: boolean; away?: AwayReason; dishes: number; amount: number;
+}
+export interface Planning { visits: PlanRow[]; chefs: { id: string; name: string }[] }
+export interface Overview {
+  month: string;
+  figures: { visitsDone: number; visitsPlanned: number; activePlayers: number; revenue: number; openRequests: number };
+  chefs: { id: string; name: string; visits: number }[];
+  alerts: { noDish: PlanRow[]; openRequests: PlanRow[]; awayButVisit: PlanRow[]; noChef: PlanRow[] };
+}
+export interface ChefMonth {
+  month: string; total: number; done: number; people: number;
+  visits: { id: string; date: string; time?: string; meal: Meal; people: number; clients: string[]; city?: string; done: boolean; past: boolean }[];
 }
 
 export interface Recipe {

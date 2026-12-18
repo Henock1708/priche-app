@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { t, locale } from '../../i18n';
 import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { currentUser, dishesOfPlayer, getInvoice, getPlayer, invoicesOf, payInvoice, requestDays, upcomingFor, today, REMOTE } from '../../api';
-import { Meal, Visit } from '../../data/types';
-import { Button, Card, Chip, Chips, Icon, Label, Note, Section, T, Title, pic, dayLabel } from '../../components/ui';
+import { currentUser, dishesOfPlayer, getInvoice, getPlayer, invoicesOf, payInvoice, rateDish, requestDays, savePreferences, setAway, upcomingFor, today, REMOTE } from '../../api';
+import { AwayReason, Dish, Meal, Verdict, Visit } from '../../data/types';
+import { Button, Card, Chip, Chips, Field, Icon, Label, Note, Section, T, Title, pic, dayLabel } from '../../components/ui';
+import { WhatsAppButton } from '../../components/WhatsApp';
 import { useNav } from '../../nav';
 import { colors, fonts, radius } from '../../theme';
 
@@ -35,6 +36,16 @@ export function ClientHome() {
           <T size={13} color={colors.onDark}>{t('Pay now →')}</T>
         </Card>
       ) : null}
+      {p.awayFrom && (p.awayUntil || p.awayFrom) >= today() ? (
+        <Card onPress={() => nav.push({ name: 'ClientAway' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.amberSoft, borderColor: colors.amberSoft }}>
+          <Icon name="calendar" color={colors.amber} />
+          <View style={{ flex: 1 }}>
+            <T bold>{t(REASON[p.awayReason || 'Other'])}</T>
+            <T size={13} color={colors.amber}>{t('From {from} to {until}. Priche adapts your visits.', { from: fmt(p.awayFrom), until: fmt(p.awayUntil || p.awayFrom) })}</T>
+          </View>
+          <Icon name="chev" size={18} color={colors.amber} />
+        </Card>
+      ) : null}
       <Label>{t('COMING UP')}</Label>
       {list.map((v) => {
         const s = v.requestStatus ? STATUS[v.requestStatus] : STATUS.Confirmed;
@@ -50,6 +61,10 @@ export function ClientHome() {
       })}
       <Button title={t('Request days')} onPress={() => nav.push({ name: 'Request' })} icon={<Icon name="plus" size={18} color={colors.onDark} />} />
       <T muted size={12} style={{ textAlign: 'center' }}>{t('Priche checks with your chef, then confirms each day.')}</T>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {!p.awayFrom || (p.awayUntil || p.awayFrom) < today() ? <View style={{ flex: 1 }}><Button title="I'm away" variant="outline" onPress={() => nav.push({ name: 'ClientAway' })} icon={<Icon name="calendar" size={18} />} /></View> : null}
+      </View>
+      <WhatsAppButton text={t('Hi Priche, it’s {name}. ', { name: p.name.split(' ')[0] })} />
     </ScrollView>
   );
 }
@@ -119,6 +134,7 @@ export function ClientMeals() {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 40 }}>
       <Title text={t('Your |meals')} size={32} />
+      <T muted size={13}>{t('Tell your chef what you loved. It helps them cook what you like.')}</T>
       {p.nutritionistGuidelines ? <Note title={t('From your nutritionist')} text={p.nutritionistGuidelines} /> : null}
       {list.map((d) => (
         <View key={d.id} style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderColor: colors.line }}>
@@ -127,6 +143,7 @@ export function ClientMeals() {
             <T style={{ fontWeight: '500' }} size={15}>{d.name}</T>
             <T muted size={12}>{fmt(d.date)} · {t(d.meal)}{d.service === 'Meal prep' ? ` · ${t('in your fridge for {day}', { day: dayLabel(d.toEatOn) })}` : ''}</T>
             <T size={12}>{[d.kcal && `${d.kcal} kcal`, d.protein && `${d.protein} g protein`, d.carbs && `${d.carbs} g carbs`, d.fat && `${d.fat} g fat`].filter(Boolean).join(' · ')}</T>
+            <DishFeedback d={d} />
           </View>
         </View>
       ))}
@@ -216,18 +233,152 @@ export function Pay({ id }: { id: string }) {
 }
 
 export function ClientProfile() {
+  const nav = useNav();
   const p = me();
   const never = [...p.allergies, ...p.neverOnThePlate];
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-      <Title text={t('Your |preferences')} size={32} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Title text={t('Your |preferences')} size={32} />
+        <Chip label="Edit" kind="green" onPress={() => nav.push({ name: 'ClientPrefs' })} />
+      </View>
       <Section title={t('NEVER ON THE PLATE')}><Chips>{never.map((a) => <Chip key={a} label={a} kind="amber" />)}</Chips></Section>
       <Section title={t('LOVES')}><Chips>{p.loves.map((l) => <Chip key={l} label={l} />)}</Chips></Section>
       {p.doesntLike.length ? <Section title={t('DOESN\'T LIKE')}><Chips>{p.doesntLike.map((l) => <Chip key={l} label={l} kind="line" />)}</Chips></Section> : null}
       <Section title={t('FAVOURITE DISHES')}><T>{p.favouriteDishes || t('Not filled in yet.')}</T></Section>
       <Section title={t('MATCH-DAY FOOD')}><T>{p.matchDayFood || t('Not filled in yet.')}</T></Section>
       <Section title={t('SPICE LEVEL')}><T>{p.spiceLevel || t('Not filled in yet.')}</T></Section>
-      <T muted size={13} style={{ marginTop: 14 }}>{t('Something changed? Tell Priche and we update it for your chef.')}</T>
+      <Section title={t('ABSENCE')}>
+        <T>{p.awayFrom && (p.awayUntil || p.awayFrom) >= today() ? `${t(REASON[p.awayReason || 'Other'])} · ${fmt(p.awayFrom)} – ${fmt(p.awayUntil || p.awayFrom)}` : t('Not away.')}</T>
+        <Chip label={p.awayFrom && (p.awayUntil || p.awayFrom) >= today() ? 'Change' : "I'm away"} kind="line" onPress={() => nav.push({ name: 'ClientAway' })} />
+      </Section>
+      <View style={{ marginTop: 14, gap: 10 }}>
+        <Button title="Edit my preferences" onPress={() => nav.push({ name: 'ClientPrefs' })} />
+        <T muted size={13}>{t('Your chef sees your changes straight away.')}</T>
+        <WhatsAppButton />
+      </View>
+    </ScrollView>
+  );
+}
+
+
+const REASON: Record<AwayReason, string> = { Holidays: 'On holiday', 'Training camp': 'Training camp', 'National team': 'With the national team', Other: 'Away' };
+const VERDICTS: { v: Verdict; label: string }[] = [{ v: 'Loved it', label: 'Loved it' }, { v: 'Good', label: 'Good' }, { v: 'Not for me', label: 'Not for me' }];
+
+// Under each dish: how did you like it? Plus a few words if they want.
+function DishFeedback({ d }: { d: Dish }) {
+  const [comment, setComment] = useState(d.clientComment || '');
+  const [writing, setWriting] = useState(false);
+  const [saved, setSaved] = useState(false);
+  async function pick(v: Verdict) {
+    const next = d.clientVerdict === v ? null : v;
+    await rateDish(d.id, next, comment);
+    if (next) setWriting(true);
+  }
+  return (
+    <View style={{ gap: 6, marginTop: 6 }}>
+      <Chips>
+        {VERDICTS.map(({ v, label }) => <Chip key={v} label={label} kind={d.clientVerdict === v ? (v === 'Not for me' ? 'amber' : 'green') : 'line'} onPress={() => pick(v)}
+          icon={v === 'Loved it' ? <Icon name="heart" size={14} color={d.clientVerdict === v ? colors.onDark : colors.ink} /> : undefined} />)}
+      </Chips>
+      {d.clientComment && !writing ? <Pressable onPress={() => setWriting(true)}><T size={13}>“{d.clientComment}”</T></Pressable> : null}
+      {writing ? (
+        <View style={{ gap: 6 }}>
+          <TextInput accessibilityLabel={t('A word for your chef')} value={comment} onChangeText={(x) => { setComment(x); setSaved(false); }} placeholder={t('A word for your chef (optional)')} placeholderTextColor={colors.muted} multiline
+            style={{ fontFamily: fonts.sans, fontSize: 14, color: colors.ink, padding: 10, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, minHeight: 44 }} />
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <Chip label={saved ? 'Sent' : 'Send'} kind="green" onPress={async () => { await rateDish(d.id, d.clientVerdict || null, comment); setSaved(true); setWriting(false); }} />
+            <Chip label="Cancel" kind="line" onPress={() => setWriting(false)} />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+// Edit tastes, allergies and match-day food. The chef sees it right away.
+export function ClientPrefs() {
+  const nav = useNav();
+  const p = me();
+  const [allergies, setAllergies] = useState(p.allergies.join(', '));
+  const [never, setNever] = useState(p.neverOnThePlate.join(', '));
+  const [loves, setLoves] = useState(p.alsoLoves ?? '');
+  const [fav, setFav] = useState(p.favouriteDishes || '');
+  const [match, setMatch] = useState(p.matchDayFood || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function save() {
+    setBusy(true); setError('');
+    try {
+      await savePreferences(p.id, { allergies: allergies.split(/,|;|\n/).map((x) => x.trim()).filter(Boolean), neverOnThePlate: never, alsoLoves: loves, favouriteDishes: fav, matchDayFood: match });
+      nav.back();
+    } catch (e: any) { setError(t(e.message)); } finally { setBusy(false); }
+  }
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <Title text={t('Your |preferences')} size={32} />
+      <Note title="Allergies" text={t('An allergy is serious: your chef never cooks with it. Separate them with commas.')} icon={<Icon name="bell" color={colors.amber} />} />
+      <Field label="ALLERGIES" value={allergies} onChangeText={setAllergies} placeholder={t('Lactose, nuts')} />
+      <Field label="NEVER ON THE PLATE" value={never} onChangeText={setNever} multiline placeholder={t('Mushrooms, olives')} />
+      {p.loves.length ? <View style={{ gap: 6 }}><Label>{t('LOVES')}</Label><Chips>{p.loves.filter((l) => !(p.alsoLoves || '').includes(l)).map((l) => <Chip key={l} label={l} />)}</Chips></View> : null}
+      <Field label="ALSO LOVES" value={loves} onChangeText={setLoves} multiline placeholder={t('Teriyaki salmon, sweet potato')} />
+      <Field label="FAVOURITE DISHES" value={fav} onChangeText={setFav} multiline />
+      <Field label="MATCH-DAY FOOD" value={match} onChangeText={setMatch} multiline placeholder={t('Pasta with chicken the night before')} />
+      {error ? <T color={colors.amber} size={13}>{error}</T> : null}
+      <Button title={busy ? 'Saving…' : 'Save'} onPress={save} disabled={busy} />
+    </ScrollView>
+  );
+}
+
+// Absence mode: holidays, training camp, national team.
+export function ClientAway() {
+  const nav = useNav();
+  const p = me();
+  const days = Array.from({ length: 56 }, (_, i) => { const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() + i); return d.toISOString().slice(0, 10); });
+  const active = !!p.awayFrom && (p.awayUntil || p.awayFrom) >= today();
+  const [from, setFrom] = useState<string | null>(active ? p.awayFrom! : null);
+  const [until, setUntil] = useState<string | null>(active ? p.awayUntil || p.awayFrom! : null);
+  const [reason, setReason] = useState<AwayReason>(p.awayReason || 'Holidays');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  function tap(d: string) {
+    if (!from || (from && until)) { setFrom(d); setUntil(null); return; }
+    if (d < from) { setFrom(d); return; }
+    setUntil(d);
+  }
+  async function save(clear = false) {
+    setBusy(true); setError('');
+    try { await setAway(p.id, clear ? null : { from: from!, until: until || from!, reason }); nav.back(); }
+    catch (e: any) { setError(t(e.message)); } finally { setBusy(false); }
+  }
+  const inRange = (d: string) => !!from && d >= from && d <= (until || from);
+  const pad = (new Date(days[0] + 'T12:00:00').getDay() + 6) % 7;
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }}>
+      <Title text={t("I'm |away")} size={32} />
+      <T muted>{t('Tap your first day away, then your last day. Priche adapts your visits and tells your chef.')}</T>
+      <View style={{ gap: 6 }}><Label>{t('WHY')}</Label>
+        <Chips>{(Object.keys(REASON) as AwayReason[]).map((r) => <Chip key={r} label={REASON[r]} kind={reason === r ? 'green' : 'line'} onPress={() => setReason(r)} />)}</Chips>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        {Array.from({ length: 7 }, (_, i) => <View key={i} style={{ width: '14.28%', alignItems: 'center' }}><T muted size={11}>{fmt(`2026-12-${String(7 + i).padStart(2, '0')}`, { weekday: 'narrow' })}</T></View>)}
+        {Array.from({ length: pad }, (_, i) => <View key={'p' + i} style={{ width: '14.28%' }} />)}
+        {days.map((d) => {
+          const on = inRange(d); const edge = d === from || d === until;
+          return (
+            <Pressable key={d} onPress={() => tap(d)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}
+              style={{ width: '14.28%', paddingVertical: 3 }}>
+              <View style={{ alignItems: 'center', paddingVertical: 7, marginHorizontal: 2, borderRadius: 10, backgroundColor: edge ? colors.green : on ? colors.greenSoft : 'transparent' }}>
+                <T bold={edge || d.endsWith('-01')} size={14} color={edge ? colors.onDark : colors.ink}>{d.endsWith('-01') ? fmt(d, { day: 'numeric', month: 'short' }) : fmt(d, { day: 'numeric' })}</T>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      {from ? <T bold>{t('From {from} to {until}', { from: fmt(from, { weekday: 'long', day: 'numeric', month: 'long' }), until: fmt(until || from, { weekday: 'long', day: 'numeric', month: 'long' }) })}</T> : null}
+      {error ? <T color={colors.amber} size={13}>{error}</T> : null}
+      <Button title={busy ? 'Saving…' : 'Save my absence'} disabled={!from || busy} onPress={() => save()} />
+      {active ? <Button title="I'm back, end my absence" variant="outline" disabled={busy} onPress={() => save(true)} /> : null}
     </ScrollView>
   );
 }

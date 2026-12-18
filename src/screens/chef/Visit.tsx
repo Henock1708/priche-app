@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { t, locale } from '../../i18n';
-import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
-import { addReceipt, dishesOfVisit, getVisit, playersOf, updateVisit, REMOTE } from '../../api';
-import { pickPhoto } from '../../photo';
+import { Image, Pressable, ScrollView, View } from 'react-native';
+import { dishesOfVisit, getVisit, playersOf, updateVisit } from '../../api';
+import { WhatsAppButton } from '../../components/WhatsApp';
 import { Button, Chip, Chips, Field, Icon, Label, T, Title, pic, dayLabel } from '../../components/ui';
 import { useNav } from '../../nav';
 import { colors } from '../../theme';
@@ -43,6 +43,7 @@ export default function Visit({ id }: { id: string }) {
             </View>
             {d.reviewComment ? <Chip label={t('Comment')} kind="amber" /> : <Chip label={t('Logged')} kind="line" />}
           </View>
+          {d.clientVerdict || d.clientComment ? <T size={13} style={{ marginTop: -4, marginBottom: 6, backgroundColor: d.clientVerdict === 'Not for me' ? colors.amberSoft : colors.greenSoft, padding: 10, borderRadius: 10 }}><T bold size={13}>{t('{name} says', { name: ps[0]?.name.split(' ')[0] || t('Client') })}</T> · {[d.clientVerdict && t(d.clientVerdict), d.clientComment && `“${d.clientComment}”`].filter(Boolean).join(' · ')}</T> : null}
           {d.reviewComment ? <T size={13} style={{ marginTop: -4, marginBottom: 6, backgroundColor: colors.sand, padding: 10, borderRadius: 10 }}><T bold size={13}>{t('Nutritionist')}</T> · {d.reviewComment}</T> : null}
         </React.Fragment>))}
         <Pressable accessibilityRole="button" onPress={() => nav.push({ name: 'AddDish', visitId: v.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}>
@@ -53,11 +54,8 @@ export default function Visit({ id }: { id: string }) {
       <Field label={t('JUICES / SNACKS MADE')} value={juices} onChangeText={setJuices} placeholder={t('Beetroot, apple and ginger juice x4')} />
       <Field label={t('CLIENT FEEDBACK')} value={feedback} onChangeText={setFeedback} multiline placeholder={t('What they liked or didn\'t like')} />
 
-      <Pressable accessibilityRole="button" onPress={async () => { try { const p = REMOTE ? await pickPhoto('camera') : { base64: '', contentType: 'image/jpeg' }; if (p) await addReceipt(v.id, p); } catch (e: any) { Alert.alert(t('Receipt'), t(e.message)); } }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 12 }}>
-        <Icon name="receipt" color={colors.muted} />
-        <View style={{ flex: 1 }}><T bold size={13}>{t('Grocery receipts')}</T><T muted size={13}>{t(v.receipts.length > 1 ? '{n} receipts uploaded' : '{n} receipt uploaded', { n: v.receipts.length })} · {t('Priche card')}</T></View>
-        <T bold size={13}>{t('Add')}</T>
-      </Pressable>
+      <WhatsAppButton text={t('About the visit at {name}, {day}: ', { name: ps.map((p) => p.name).join(' & '), day: dayLabel(v.date) })} label="Question? WhatsApp Priche" />
+
 
       <Button title={v.done ? t('Visit marked as done') : t('Mark visit as done')} icon={<Icon name="check" size={18} color={colors.onDark} width={2.2} />} onPress={finish} disabled={v.done} />
     </ScrollView>

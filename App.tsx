@@ -20,10 +20,11 @@ import Visit from './src/screens/chef/Visit';
 import Player, { PlayersList } from './src/screens/chef/Player';
 import AddDish from './src/screens/chef/AddDish';
 import Recipes, { RecipeDetail } from './src/screens/chef/Recipes';
-import Receipts from './src/screens/chef/Receipts';
+import Month from './src/screens/chef/Month';
+import { AdminOverview, AdminPlanning, AdminRequests, AdminVisit } from './src/screens/admin/Admin';
 import { NutriNotes, NutriPlayer, NutriPlayers, NutriReview } from './src/screens/nutri/Nutri';
-import { ClientHome, ClientMeals, ClientPayments, ClientProfile, ClientRequest, Pay } from './src/screens/client/Client';
-import { Role } from './src/data/types';
+import { ClientAway, ClientHome, ClientMeals, ClientPayments, ClientPrefs, ClientProfile, ClientRequest, Pay } from './src/screens/client/Client';
+import { Role, User } from './src/data/types';
 
 function useStore() {
   const [, set] = useState(0);
@@ -32,12 +33,18 @@ function useStore() {
 }
 
 type Tab = { route: Route; label: string; icon: string };
-const TABS: Record<Role, Tab[]> = {
+const TABS: Record<Role | 'admin', Tab[]> = {
+  admin: [
+    { route: { name: 'AdminPlanning' }, label: 'Planning', icon: 'calendar' },
+    { route: { name: 'AdminRequests' }, label: 'Requests', icon: 'bell' },
+    { route: { name: 'AdminOverview' }, label: 'Overview', icon: 'chart' },
+    { route: { name: 'Players' }, label: 'Players', icon: 'users' },
+  ],
   chef: [
     { route: { name: 'Today' }, label: 'Today', icon: 'home' },
     { route: { name: 'Players' }, label: 'Players', icon: 'users' },
     { route: { name: 'Recipes' }, label: 'Recipes', icon: 'book' },
-    { route: { name: 'Receipts' }, label: 'Receipts', icon: 'receipt' },
+    { route: { name: 'ChefMonth' }, label: 'My month', icon: 'calendar' },
   ],
   nutritionist: [
     { route: { name: 'NutriReview' }, label: 'Dishes', icon: 'book' },
@@ -51,14 +58,21 @@ const TABS: Record<Role, Tab[]> = {
     { route: { name: 'ClientProfile' }, label: 'Profile', icon: 'leaf' },
   ],
 };
-const ROLE_LABEL: Record<Role, string> = { chef: 'Chef', nutritionist: 'Nutritionist', client: '' };
+const ROLE_LABEL: Record<Role | 'admin', string> = { admin: 'Admin', chef: 'Chef', nutritionist: 'Nutritionist', client: '' };
+const kindOf = (u: User): Role | 'admin' => (u.admin ? 'admin' : u.role);
 
 function Screen({ r }: { r: Route }) {
   switch (r.name) {
     case 'Today': return <Today />;
     case 'Players': return <PlayersList />;
     case 'Recipes': return <Recipes />;
-    case 'Receipts': return <Receipts />;
+    case 'ChefMonth': return <Month />;
+    case 'AdminPlanning': return <AdminPlanning />;
+    case 'AdminRequests': return <AdminRequests />;
+    case 'AdminOverview': return <AdminOverview />;
+    case 'AdminVisit': return <AdminVisit id={r.id} />;
+    case 'ClientPrefs': return <ClientPrefs />;
+    case 'ClientAway': return <ClientAway />;
     case 'Visit': return <Visit id={r.id} />;
     case 'Player': return <Player id={r.id} />;
     case 'AddDish': return <AddDish visitId={r.visitId} recipeId={r.recipeId} />;
@@ -79,13 +93,14 @@ function Screen({ r }: { r: Route }) {
 function Shell() {
   const nav = useNav();
   const user = currentUser()!;
-  const tabs = TABS[user.role];
+  const tabs = TABS[kindOf(user)];
   const rootTab = tabs.find((x) => x.route.name === nav.route.name);
   // Tapping a notification opens the matching screen with fresh data.
   useEffect(() => onNotificationTap(async (data) => {
     await refresh().catch(() => {});
     if (data?.screen === 'Visit' && data.id) nav.push({ name: 'Visit', id: data.id });
     else if (data?.screen === 'Player' && data.id) nav.push({ name: 'Player', id: data.id });
+    else if (data?.screen === 'Today' && user.admin) nav.tab({ name: 'AdminOverview' });
     else if (data?.screen === 'ClientPayments' || data?.screen === 'ClientHome' || data?.screen === 'Today') nav.tab({ name: data.screen } as Route);
   }), []);
   return (
@@ -103,7 +118,7 @@ function Shell() {
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} onPress={signOut} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {isLoading() ? <ActivityIndicator size="small" color={colors.green} /> : null}
-          <T muted size={13}>{ROLE_LABEL[user.role] ? t(ROLE_LABEL[user.role]) + ' ' : ''}{user.name}</T><Icon name="out" size={18} color={colors.muted} />
+          <T muted size={13}>{ROLE_LABEL[kindOf(user)] ? t(ROLE_LABEL[kindOf(user)]) + ' ' : ''}{user.name}</T><Icon name="out" size={18} color={colors.muted} />
         </Pressable>
         </View>
       </View>
@@ -137,7 +152,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      {currentUser() ? <NavProvider key={currentUser()!.role} start={TABS[currentUser()!.role][0].route}><Shell /></NavProvider> : <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}><Login /></SafeAreaView>}
+      {currentUser() ? <NavProvider key={kindOf(currentUser()!)} start={TABS[kindOf(currentUser()!)][0].route}><Shell /></NavProvider> : <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}><Login /></SafeAreaView>}
     </SafeAreaProvider>
   );
 }

@@ -136,6 +136,13 @@ const paths: Record<string, React.ReactNode> = {
   search: <><Circle cx={11} cy={11} r={7} /><Path d="M20 20l-4-4" /></>,
   swap: <><Path d="M7 4l-3 3 3 3" /><Path d="M4 7h13" /><Path d="M17 20l3-3-3-3" /><Path d="M20 17H7" /></>,
   fridge: <><Rect x={6} y={3} width={12} height={18} rx={2} /><Path d="M6 10h12M9 6v2M9 13v3" /></>,
+  chef: <><Path d="M7 14a4 4 0 01-.5-7.9A5 5 0 0112 3a5 5 0 015.5 3.1A4 4 0 0117 14" /><Path d="M7 14v6h10v-6" /><Path d="M7 17h10" /></>,
+  bell: <><Path d="M6 16V11a6 6 0 0112 0v5l2 2H4z" /><Path d="M10 20a2 2 0 004 0" /></>,
+  chat: <><Path d="M4 5h16v11H9l-5 4z" /></>,
+  down: <Path d="M6 9l6 6 6-6" />,
+  calendar: <><Rect x={4} y={5} width={16} height={15} rx={2} /><Path d="M4 10h16M9 3v4M15 3v4" /></>,
+  chart: <><Path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
+  heart: <Path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" />,
   out: <><Path d="M15 4h4v16h-4" /><Path d="M10 8l-4 4 4 4M6 12h10" /></>,
 };
 export function Icon({ name, size = 22, color = colors.ink, width = 1.6 }: { name: keyof typeof paths | string; size?: number; color?: string; width?: number }) {

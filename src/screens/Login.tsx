@@ -14,7 +14,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [role, setRole] = useState<Role>('chef');
+  const [role, setRole] = useState<Role | 'admin'>('chef');
   const [setupToken, setSetupToken] = useState('');
   const [newPass, setNewPass] = useState('');
   const [newPass2, setNewPass2] = useState('');
@@ -67,7 +67,7 @@ export default function Login() {
         {PREVIEW ? <View style={{ gap: 8, borderTopWidth: 1, borderColor: colors.line, paddingTop: 16 }}>
           <Label>{t('PREVIEW · VIEW AS')}</Label>
           <Chips>
-            {([['chef', 'Chef'], ['nutritionist', 'Nutritionist'], ['client', 'Client']] as [Role, string][]).map(([r, l]) => (
+            {([['admin', 'Admin'], ['chef', 'Chef'], ['nutritionist', 'Nutritionist'], ['client', 'Client']] as [Role | 'admin', string][]).map(([r, l]) => (
               <Chip key={r} label={l} kind={role === r ? 'green' : 'line'} onPress={() => setRole(r)} />
             ))}
           </Chips>

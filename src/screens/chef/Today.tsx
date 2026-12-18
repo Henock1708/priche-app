@@ -4,6 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { playersOf, visitDates, visitsOn, listPlayers, notesForChef, getPlayer, today } from '../../api';
 import { Card, Chip, Chips, Icon, Note, T, Title } from '../../components/ui';
 import { useNav } from '../../nav';
+import { WhatsAppButton } from '../../components/WhatsApp';
 import { colors, fonts } from '../../theme';
 
 // Monday to Sunday of the current week
@@ -81,6 +82,7 @@ export default function Today() {
           <Icon name="chev" size={18} color={colors.muted} />
         </Pressable>
       ))}
+      <WhatsAppButton />
     </ScrollView>
   );
 }
