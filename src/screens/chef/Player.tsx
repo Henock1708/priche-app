@@ -4,6 +4,7 @@ import { ScrollView, TextInput, View } from 'react-native';
 import { getPlayer, listNotes, listPlayers, saveChefNotes } from '../../api';
 import { Card, Chip, Chips, Icon, Note, Section, T, Title } from '../../components/ui';
 import { useNav } from '../../nav';
+import { PHASE } from '../nutri/Nutri';
 import { colors, fonts, radius } from '../../theme';
 
 export function PlayersList() {
@@ -42,6 +43,7 @@ export default function Player({ id }: { id: string }) {
         <Title text={p.name} size={32} />
         {p.club ? <Chip label={p.club} kind="line" /> : null}
       </View>
+      {p.phase ? <View style={{ marginBottom: 8 }}><Chips><Chip label={PHASE[p.phase].label} kind={PHASE[p.phase].kind} />{p.phaseUntil ? <Chip label={t('until {day}', { day: new Date(p.phaseUntil + 'T12:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) })} kind="line" /> : null}</Chips></View> : null}
       {p.nutritionistGuidelines ? <Note title={t('Nutritionist')} text={p.nutritionistGuidelines} /> : null}
       {listNotes(p.id).map((n) => <View key={n.id} style={{ marginTop: 8 }}><Note title={t('Nutritionist note')} text={n.text} /></View>)}
       <Section title={t('ALLERGIES AND NEVER ON THE PLATE')}>

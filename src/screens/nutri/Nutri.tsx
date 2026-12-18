@@ -1,14 +1,106 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { t, locale } from '../../i18n';
-import { Image, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { addNote, allDishes, commentDish, dishesOfPlayer, getPlayer, listNotes, listPlayers, saveGuidelines, toCommentCount } from '../../api';
-import { Dish } from '../../data/types';
+import { ActivityIndicator, Alert, Image, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { addNote, allDishes, commentDish, currentUser, dishesOfPlayer, getPlayer, listNotes, listPlayers, nutriTeam, openReport, saveGuidelines, setPhase, toCommentCount, today } from '../../api';
+import { Dish, Phase, TeamRow } from '../../data/types';
 import { Button, Card, Chip, Chips, Icon, Label, Note, T, Title, pic, dayLabel } from '../../components/ui';
 import { useNav } from '../../nav';
 import { colors, fonts, radius } from '../../theme';
 
 const day = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 const macros = (d: Dish) => [d.kcal && `${d.kcal} kcal`, d.protein && `${t('P')} ${d.protein}`, d.carbs && `${t('C')} ${d.carbs}`, d.fat && `${t('F')} ${d.fat}`].filter(Boolean).join(' · ');
+
+export const PHASE: Record<Phase, { label: string; kind: 'amber' | 'green' | 'ok' }> = {
+  Injury: { label: 'Injury', kind: 'amber' },
+  'European week': { label: 'European week', kind: 'green' },
+  'Return to training': { label: 'Return to training', kind: 'ok' },
+};
+const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+
+// The whole team on one screen: phase, visits this week, dishes, what waits for a comment, what the player liked.
+export function NutriTeam() {
+  const nav = useNav();
+  const [rows, setRows] = useState<TeamRow[] | null>(null);
+  const [error, setError] = useState('');
+  const load = () => nutriTeam().then(setRows).catch((e) => setError(t(e.message)));
+  useEffect(() => { load(); }, []);
+  const waiting = rows?.reduce((n, r) => n + r.toComment, 0) || 0;
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}>
+      <Title text={t('Your |team')} size={34} />
+      {error ? <Card><T color={colors.amber}>{error}</T></Card> : !rows ? <ActivityIndicator color={colors.green} /> : <>
+        <T muted>{t(rows.length > 1 ? '{n} players' : '{n} player', { n: rows.length })} · {t(waiting > 1 ? '{n} dishes waiting for your comment' : '{n} dish waiting for your comment', { n: waiting })}</T>
+        {rows.map((r) => (
+          <Card key={r.id} onPress={() => nav.push({ name: 'NutriPlayer', id: r.id })} style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              {r.lastDish?.photo ? <Image source={pic(r.lastDish.photo)} style={{ width: 48, height: 48, borderRadius: 10 }} /> : (
+                <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.sand, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontFamily: fonts.serif, fontSize: 22 }}>{r.name[0]}</T></View>)}
+              <View style={{ flex: 1 }}>
+                <T bold size={16}>{r.name}</T>
+                <T muted size={12}>{r.lastDish ? t('Last: {dish}', { dish: `${r.lastDish.name} · ${day(r.lastDish.date)}` }) : t('No dish yet')}</T>
+              </View>
+              {r.toComment ? <Chip label={String(r.toComment)} kind="amber" /> : <Icon name="check" size={18} color={colors.green} />}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {r.phase ? <Chip label={PHASE[r.phase].label} kind={PHASE[r.phase].kind} /> : null}
+              {r.away ? <Chip label={t('Away {from} – {until}', { from: day(r.away.from), until: day(r.away.until) })} kind="amber" /> : null}
+              <Chip label={t(r.visitsThisWeek > 1 ? '{n} visits this week' : '{n} visit this week', { n: r.visitsThisWeek })} kind="line" />
+              <Chip label={t('{n} dishes in 7 days', { n: r.dishes7 })} kind="line" />
+              {r.loved ? <Chip label={t('Loved {n}', { n: r.loved })} kind="ok" /> : null}
+              {r.notForMe ? <Chip label={t('Not for him {n}', { n: r.notForMe })} kind="amber" /> : null}
+            </View>
+          </Card>
+        ))}
+      </>}
+    </ScrollView>
+  );
+}
+
+function PhasePicker({ playerId }: { playerId: string }) {
+  const p = getPlayer(playerId)!;
+  const [until, setUntil] = useState(p.phaseUntil || '');
+  const [msg, setMsg] = useState('');
+  async function pick(ph: Phase | null) {
+    if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) { setMsg(t('Use a date like 2026-12-31.')); return; }
+    try { await setPhase(playerId, ph, until || undefined); setMsg(ph ? t('Saved · chef notified') : t('Saved.')); } catch (e: any) { setMsg(t(e.message)); }
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <Label>{t('PHASE')}</Label>
+      <Chips>
+        <Chip label="Normal" kind={!p.phase ? 'green' : 'line'} onPress={() => pick(null)} />
+        {(Object.keys(PHASE) as Phase[]).map((ph) => <Chip key={ph} label={PHASE[ph].label} kind={p.phase === ph ? 'green' : 'line'} onPress={() => pick(ph)} />)}
+      </Chips>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <T muted size={13}>{t('Until')}</T>
+        <TextInput accessibilityLabel={t('Until')} value={until} onChangeText={setUntil} placeholder="2026-12-31" placeholderTextColor={colors.muted}
+          style={{ flex: 1, fontFamily: fonts.sans, fontSize: 15, color: colors.ink, paddingHorizontal: 10, paddingVertical: 8, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card }} />
+      </View>
+      {msg ? <T size={12} color={colors.green} bold>{msg}</T> : <T muted size={12}>{t('Chefs see the phase on the player and on their day.')}</T>}
+    </View>
+  );
+}
+
+function ReportButtons({ playerId }: { playerId: string }) {
+  const [busy, setBusy] = useState('');
+  const t0 = today();
+  const periods: { label: string; from: string; to: string }[] = [
+    { label: 'Last 7 days', from: addDays(t0, -6), to: t0 },
+    { label: 'Last 4 weeks', from: addDays(t0, -27), to: t0 },
+    { label: 'This month', from: t0.slice(0, 8) + '01', to: t0 },
+  ];
+  async function open(x: typeof periods[number]) {
+    setBusy(x.label);
+    try { await openReport(playerId, x.from, x.to); } catch (e: any) { Alert.alert(t('Report'), t(e.message)); } finally { setBusy(''); }
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <Label>{t('REPORT (PDF)')}</Label>
+      <Chips>{periods.map((x) => <Chip key={x.label} label={busy === x.label ? 'Opening…' : x.label} kind="line" onPress={() => open(x)} icon={<Icon name="receipt" size={14} />} />)}</Chips>
+      <T muted size={12}>{t('Opens a page with the dishes, photos and comments. Tap “Save as PDF” to keep or share it.')}</T>
+    </View>
+  );
+}
 
 export function NutriPlayers() {
   const nav = useNav();
@@ -51,6 +143,7 @@ function ReviewCard({ d, showPlayer }: { d: Dish; showPlayer?: boolean }) {
         </View>
       </View>
       {d.chefNotes ? <T muted size={13}>Chef: {d.chefNotes}</T> : null}
+      {d.clientVerdict || d.clientComment ? <T size={13}><T bold size={13}>{t('Player')}</T> · {[d.clientVerdict && t(d.clientVerdict), d.clientComment && `“${d.clientComment}”`].filter(Boolean).join(' · ')}</T> : null}
       {d.reviewComment && !editing ? (
         <View style={{ backgroundColor: colors.sand, borderRadius: radius.sm, padding: 10, gap: 4 }}>
           <T size={13}><T bold size={13}>{t('Your comment')}</T> · {d.reviewComment}</T>
@@ -102,6 +195,8 @@ export function NutriPlayer({ id }: { id: string }) {
         {p.allergies.map((a) => <Chip key={a} label={a} kind="amber" />)}
         {p.neverOnThePlate.map((a) => <Chip key={a} label={t('No {x}', { x: t(a).toLowerCase() })} kind="line" />)}
       </Chips>
+      <PhasePicker playerId={p.id} />
+      <ReportButtons playerId={p.id} />
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Label>{t('YOUR GUIDELINES FOR THE CHEF')}</Label><T muted size={12}>{saved ? t('Saved · chef notified') : ''}</T></View>
         <TextInput accessibilityLabel={t('Guidelines for the chef')} multiline value={text} onChangeText={(t) => { setText(t); setSaved(false); }}

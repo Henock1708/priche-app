@@ -5,6 +5,7 @@ import { playersOf, visitDates, visitsOn, listPlayers, notesForChef, getPlayer, 
 import { Card, Chip, Chips, Icon, Note, T, Title } from '../../components/ui';
 import { useNav } from '../../nav';
 import { WhatsAppButton } from '../../components/WhatsApp';
+import { PHASE } from '../nutri/Nutri';
 import { colors, fonts } from '../../theme';
 
 // Monday to Sunday of the current week
@@ -56,8 +57,9 @@ export default function Today() {
               <T size={13} color={sub}>{[t(v.meal), ps[0]?.address].filter(Boolean).join(' · ')}</T>
               {v.instructions ? <T size={13} color={fg} style={{ borderTopWidth: 1, borderColor: dark ? '#3A322B' : colors.line, paddingTop: 9 }}><T bold size={13} color={fg}>{t('From Priche')}</T> · {v.instructions}</T> : null}
             </Card>
-            {dark && (allergies.length || never.length) ? (
+            {dark && (allergies.length || never.length || ps.some((p) => p.phase)) ? (
               <Chips>
+                {ps.filter((p) => p.phase).map((p) => <Chip key={'ph' + p.id} label={`${p.name.split(' ')[0]} · ${t(PHASE[p.phase!].label)}`} kind={PHASE[p.phase!].kind} />)}
                 {allergies.map((a) => <Chip key={a} label={a} kind="amber" />)}
                 {never.map((a) => <Chip key={a} label={t('No {x}', { x: t(a).toLowerCase() })} kind="line" />)}
               </Chips>

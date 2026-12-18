@@ -22,8 +22,10 @@ import AddDish from './src/screens/chef/AddDish';
 import Recipes, { RecipeDetail } from './src/screens/chef/Recipes';
 import Month from './src/screens/chef/Month';
 import { AdminOverview, AdminPlanning, AdminRequests, AdminVisit } from './src/screens/admin/Admin';
-import { NutriNotes, NutriPlayer, NutriPlayers, NutriReview } from './src/screens/nutri/Nutri';
-import { ClientAway, ClientHome, ClientMeals, ClientPayments, ClientPrefs, ClientProfile, ClientRequest, Pay } from './src/screens/client/Client';
+import { AdminBilling, AdminChefs, AdminMission, AdminMore } from './src/screens/admin/Admin2';
+import Guide from './src/screens/chef/Guide';
+import { NutriNotes, NutriPlayer, NutriPlayers, NutriReview, NutriTeam } from './src/screens/nutri/Nutri';
+import { ClientAway, ClientInvite, ClientHome, ClientMeals, ClientPayments, ClientPrefs, ClientProfile, ClientRequest, Pay } from './src/screens/client/Client';
 import { Role, User } from './src/data/types';
 
 function useStore() {
@@ -38,18 +40,20 @@ const TABS: Record<Role | 'admin', Tab[]> = {
     { route: { name: 'AdminPlanning' }, label: 'Planning', icon: 'calendar' },
     { route: { name: 'AdminRequests' }, label: 'Requests', icon: 'bell' },
     { route: { name: 'AdminOverview' }, label: 'Overview', icon: 'chart' },
-    { route: { name: 'Players' }, label: 'Players', icon: 'users' },
+    { route: { name: 'AdminBilling' }, label: 'Invoices', icon: 'receipt' },
+    { route: { name: 'AdminMore' }, label: 'More', icon: 'plus' },
   ],
   chef: [
     { route: { name: 'Today' }, label: 'Today', icon: 'home' },
     { route: { name: 'Players' }, label: 'Players', icon: 'users' },
     { route: { name: 'Recipes' }, label: 'Recipes', icon: 'book' },
     { route: { name: 'ChefMonth' }, label: 'My month', icon: 'calendar' },
+    { route: { name: 'ChefGuide' }, label: 'Guide', icon: 'leaf' },
   ],
   nutritionist: [
+    { route: { name: 'NutriTeam' }, label: 'Team', icon: 'users' },
     { route: { name: 'NutriReview' }, label: 'Dishes', icon: 'book' },
     { route: { name: 'NutriNotes' }, label: 'Notes', icon: 'leaf' },
-    { route: { name: 'NutriPlayers' }, label: 'Clients', icon: 'users' },
   ],
   client: [
     { route: { name: 'ClientHome' }, label: 'My week', icon: 'home' },
@@ -73,6 +77,13 @@ function Screen({ r }: { r: Route }) {
     case 'AdminVisit': return <AdminVisit id={r.id} />;
     case 'ClientPrefs': return <ClientPrefs />;
     case 'ClientAway': return <ClientAway />;
+    case 'ClientInvite': return <ClientInvite />;
+    case 'AdminBilling': return <AdminBilling />;
+    case 'AdminChefs': return <AdminChefs />;
+    case 'AdminMission': return <AdminMission />;
+    case 'AdminMore': return <AdminMore />;
+    case 'ChefGuide': return <Guide />;
+    case 'NutriTeam': return <NutriTeam />;
     case 'Visit': return <Visit id={r.id} />;
     case 'Player': return <Player id={r.id} />;
     case 'AddDish': return <AddDish visitId={r.visitId} recipeId={r.recipeId} />;

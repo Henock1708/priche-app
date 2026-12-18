@@ -9,7 +9,8 @@ export type Route =
   | { name: 'ClientHome' } | { name: 'ClientMeals' } | { name: 'ClientPayments' } | { name: 'ClientProfile' }
   | { name: 'Request' } | { name: 'Pay'; id: string } | { name: 'ClientPrefs' } | { name: 'ClientAway' }
   | { name: 'ChefMonth' }
-  | { name: 'AdminPlanning' } | { name: 'AdminRequests' } | { name: 'AdminOverview' } | { name: 'AdminVisit'; id: string };
+  | { name: 'AdminPlanning' } | { name: 'AdminRequests' } | { name: 'AdminOverview' } | { name: 'AdminVisit'; id: string }
+  | { name: 'AdminBilling' } | { name: 'AdminChefs' } | { name: 'AdminMission' } | { name: 'AdminMore' } | { name: 'ChefGuide' } | { name: 'NutriTeam' } | { name: 'ClientInvite' };
 
 type Nav = { route: Route; push: (r: Route) => void; back: () => void; tab: (r: Route) => void; canGoBack: boolean };
 const Ctx = createContext<Nav | null>(null);

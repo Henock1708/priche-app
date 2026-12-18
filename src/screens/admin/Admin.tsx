@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { t, locale } from '../../i18n';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { adminOverview, adminPlanning, adminRequests, adminUpdateVisit, AdminPatch, today } from '../../api';
+import { adminOverview, adminPlanning, adminRequests, adminUpdateVisit, AdminPatch, getVisit, today } from '../../api';
 import { Overview, PlanRow, RequestStatus } from '../../data/types';
 import { Button, Card, Chip, Chips, Field, Icon, Label, Note, Section, T, Title } from '../../components/ui';
 import { useNav } from '../../nav';
@@ -190,6 +190,7 @@ export function AdminVisit({ id }: { id: string }) {
       </View>
       <Button title={busy ? 'Saving…' : 'Save time and city'} variant="outline" disabled={busy} onPress={() => save({ time, city })} />
       {msg ? <T size={13} color={colors.green} bold>{msg}</T> : null}
+      {getVisit(r.id) ? <Button title="Open the visit sheet (dishes)" variant="outline" onPress={() => nav.push({ name: 'Visit', id: r.id })} icon={<Icon name="book" size={18} />} /> : null}
       <Pressable accessibilityRole="button" onPress={() => nav.back()}><T bold style={{ textDecorationLine: 'underline', textAlign: 'center' }}>{t('Back')}</T></Pressable>
     </ScrollView>
   );

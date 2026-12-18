@@ -31,7 +31,7 @@ export const players: Player[] = [
     matchDayFood: 'Rice and chicken, no sauce.',
     juicesAndSnacks: 'Orange and carrot. Sweet snacks.',
     spiceLevel: 'Mild', kitchen: 'Induction hob, oven',
-    nutritionistGuidelines: 'Bigger portions after double training sessions.',
+    nutritionistGuidelines: 'Bigger portions after double training sessions.', phase: 'European week', phaseUntil: '2026-12-20',
   },
   {
     id: 'p3', name: 'Jordan K.', club: 'Private client', address: 'Ixelles', city: 'Brussels',
@@ -84,5 +84,5 @@ export const invoices: Invoice[] = [
 export const TODAY = '2026-12-17';
 
 // Admin preview: the chefs, and who usually cooks for whom.
-export const chefs = [{ id: 'u5', name: 'Karim' }, { id: 'u1', name: 'Sarah' }];
+export const chefs = [{ id: 'u6', name: 'Hiram' }, { id: 'u5', name: 'Karim' }, { id: 'u1', name: 'Sarah' }];
 export const usualChef: Record<string, string> = { p1: 'u1', p2: 'u1', p3: 'u5' };

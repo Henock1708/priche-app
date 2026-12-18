@@ -4,9 +4,10 @@
 // Screens read from the local store synchronously; loads and changes refresh it and re-render.
 import { Linking, Platform } from 'react-native';
 import * as mock from '../data/mock';
-import { AwayReason, ChefMonth, Dish, Invoice, Meal, NutriNote, Overview, Planning, PlanRow, Player, Recipe, Role, User, Verdict, Visit } from '../data/types';
+import { AwayReason, Billing, ChefGuide, ChefMonth, ChefPay, MissionInput, Phase, TeamRow, Dish, Invoice, Meal, NutriNote, Overview, Planning, PlanRow, Player, Recipe, Role, User, Verdict, Visit } from '../data/types';
 import { http, setToken, getStoredToken } from './http';
 import { registerPhone, unregisterPhone } from '../notifications';
+import { getLang } from '../i18n';
 
 export const REMOTE = !!process.env.EXPO_PUBLIC_API_URL;
 
@@ -77,7 +78,7 @@ export async function choosePassword(setupToken: string, password: string) {
 
 async function startSession(token: string, u: any) {
   await setToken(token);
-  session = { id: u.id, name: u.name, email: u.email, role: u.role, admin: !!u.admin, playerId: u.role === 'client' ? u.id : undefined };
+  session = { id: u.id, name: u.name, email: u.email, role: u.role, admin: !!u.admin, family: !!u.family, playerId: u.role === 'client' ? u.id : undefined };
   emit();
   await loadAll();
   registerPhone(); // asks permission once, then keeps the phone address up to date
@@ -103,6 +104,13 @@ export function visitsOn(date: string): Visit[] {
 }
 export function visitDates(): Set<string> { return new Set(store.visits.filter((v) => !v.requestStatus || v.requestStatus === 'Confirmed').map((v) => v.date)); }
 export function getVisit(id: string) { return store.visits.find((v) => v.id === id); }
+// Who comes: from the server, or in the preview the chef picked / the usual chef.
+export function chefNamesOf(v: Visit): string[] {
+  if (v.chefNames) return v.chefNames;
+  if (REMOTE) return [];
+  const ids = v.chefIds?.length ? v.chefIds : [...new Set(v.playerIds.map((p) => mock.usualChef[p]).filter(Boolean))];
+  return ids.map((id) => mock.chefs.find((c) => c.id === id)?.name).filter(Boolean) as string[];
+}
 export function getPlayer(id: string) { return store.players.find((p) => p.id === id); }
 export function listPlayers(): Player[] { return store.players; }
 export function playersOf(v: Visit): Player[] { return v.playerIds.map(getPlayer).filter(Boolean) as Player[]; }
@@ -269,3 +277,78 @@ export async function adminUpdateVisit(id: string, patch: AdminPatch): Promise<P
   emit();
   return mockRow(v);
 }
+
+
+// ---- wave 2: billing, chefs' pay, missions (admin)
+export async function adminBilling(): Promise<Billing> {
+  if (REMOTE) return fromServer<Billing>('/v1/admin/billing');
+  const inv = (n: string, client: string, amount: number, status: any, dueDate: string, paidOn?: string) => ({ id: n, number: n, client, subject: '', dueDate, amount, status, paidOn });
+  return {
+    totals: { toSend: 2420, waiting: 1980, overdue: 880, paidThisMonth: 3900 },
+    invoices: {
+      toSend: [inv('2026-151', 'Leo H. & Bouke B.', 2420, 'Draft', '2026-12-28')],
+      waiting: [inv('2026-150', 'Leo H.', 1980, 'Sent', '2026-12-28')],
+      overdue: [inv('2026-146', 'Jordan K.', 880, 'Overdue', '2026-12-10')],
+      paid: [inv('2026-140', 'Malik T.', 3900, 'Paid', '2026-11-19', '2026-12-02')],
+    },
+    plans: [{ id: 'pl1', name: 'Leo H. & Bouke B. · 2 Nov – 6 Dec', client: 'Leo H. & Bouke B.', start: '2026-11-02', end: '2026-12-06', billing: 'Per visit & meal', due: 2420, invoiced: 0, left: 2420 }],
+    outside: [{ client: 'Leo H. & Bouke B.', days: ['2026-12-09', '2026-12-12', '2026-12-15'], meals: 4 }],
+    missions: [{ id: 'v8', date: '2026-12-29', client: 'Jordan K.', city: 'Lisbon', price: 450 }],
+  };
+}
+export async function adminChefPay(month: string): Promise<ChefPay> {
+  if (REMOTE) return fromServer<ChefPay>(`/v1/admin/chefs?month=${month}`);
+  const rows = store.visits.filter((v) => v.date.startsWith(month) && v.date <= today() && (!v.requestStatus || v.requestStatus === 'Confirmed')).map(mockRow);
+  const per = new Map<string, { date: string; client: string; city?: string }[]>();
+  rows.forEach((r) => r.chefIds.forEach((id) => per.set(id, [...(per.get(id) || []), { date: r.date, client: r.clients.map((c) => c.name).join(' & '), city: r.city }])));
+  const rates: Record<string, number> = { u1: 120, u5: 110 };
+  const chefs = [...per].map(([id, visits]) => ({ id, name: mock.chefs.find((c) => c.id === id)?.name || '?', count: visits.length, rate: rates[id], total: rates[id] * visits.length, visits }));
+  return { month, chefs, total: chefs.reduce((n, c) => n + (c.total || 0), 0) };
+}
+export async function createMission(m: MissionInput) {
+  if (REMOTE) { const r = await http<{ created: number }>('POST', '/v1/admin/missions', m); await loadAll(); return r; }
+  m.dates.forEach((date, i) => store.visits.push({ id: 'mis' + Date.now() + i, date, time: m.time, playerIds: [m.clientId || 'p3'], people: m.people, meal: m.meal, done: false, receipts: [], city: m.city, chefIds: m.chefId ? [m.chefId] : [], instructions: m.note }));
+  emit(); return { created: m.dates.length };
+}
+export async function chefChoices(): Promise<{ id: string; name: string }[]> {
+  if (!REMOTE) return mock.chefs;
+  return (await adminPlanning(today(), today())).chefs;
+}
+
+// ---- nutritionists: team view, phase, report
+export async function nutriTeam(): Promise<TeamRow[]> {
+  if (REMOTE) return fromServer<TeamRow[]>('/v1/nutri/team');
+  return store.players.filter((p) => p.club !== 'Private client').map((p) => {
+    const ds = dishesOfPlayer(p.id);
+    return { id: p.id, name: p.name, club: p.club, phase: p.phase, phaseUntil: p.phaseUntil, visitsThisWeek: store.visits.filter((v) => v.playerIds.includes(p.id) && v.date >= '2026-12-14' && v.date <= '2026-12-20').length,
+      nextVisit: upcomingFor(p.id)[0]?.date, dishes7: ds.length, toComment: ds.filter((d) => !d.reviewComment).length, loved: ds.filter((d) => d.clientVerdict === 'Loved it').length,
+      notForMe: ds.filter((d) => d.clientVerdict === 'Not for me').length, lastDish: ds[0] ? { name: ds[0].name, date: ds[0].date, photo: ds[0].photo } : undefined };
+  });
+}
+export async function setPhase(playerId: string, phase: Phase | null, until?: string) {
+  if (REMOTE) await http('PATCH', `/v1/clients/${playerId}/phase`, { phase, until });
+  const p = getPlayer(playerId); if (p) { p.phase = phase || undefined; p.phaseUntil = phase ? until : undefined; } emit();
+}
+export async function openReport(playerId: string, from: string, to: string) {
+  if (!REMOTE) throw new Error('The report opens in the real app, with the real dishes.');
+  const { url } = await http<{ url: string }>('POST', `/v1/reports/${playerId}`, { from, to });
+  const full = `${url}?lang=${getLang()}`;
+  if (Platform.OS === 'web') window.open(full, '_blank'); else await Linking.openURL(full);
+}
+
+// ---- clients: invite a teammate
+export async function sendReferral(r: { name: string; phone: string; club: string; note: string }) {
+  if (REMOTE) await http('POST', '/v1/referrals', r);
+  else await new Promise((x) => setTimeout(x, 400));
+}
+
+// ---- chefs: guide and contract
+export async function chefGuide(): Promise<ChefGuide> {
+  if (REMOTE) return fromServer<ChefGuide>('/v1/chef/guide');
+  return { contract: { url: 'https://priche.be', name: 'Priche chef agreement.pdf' } };
+}
+export async function acceptContract(): Promise<string> {
+  if (REMOTE) return (await http<{ acceptedOn: string }>('POST', '/v1/chef/guide/accept')).acceptedOn;
+  return new Date().toISOString();
+}
+export async function openUrl(url: string) { if (Platform.OS === 'web') window.open(url, '_blank'); else await Linking.openURL(url); }

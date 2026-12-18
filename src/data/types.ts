@@ -10,6 +10,7 @@ export interface User {
   role: Role; // Team › Role
   playerId?: string; // for a client account: their Clients record
   admin?: boolean; // Team › Role = Admin: sees the admin side
+  family?: boolean; // logged in with the client's Family email
 }
 
 export interface Player {
@@ -35,7 +36,12 @@ export interface Player {
   awayUntil?: string; // Clients › Away until
   awayReason?: AwayReason; // Clients › Away reason
   alsoLoves?: string; // Clients › Also loves (raw text, client only)
+  phase?: Phase; // Clients › Phase, set by the nutritionist
+  phaseUntil?: string;
+  familyName?: string; // Clients › Family name (client only, when family access is on)
 }
+
+export type Phase = 'Injury' | 'European week' | 'Return to training';
 
 export type AwayReason = 'Holidays' | 'Training camp' | 'National team' | 'Other';
 
@@ -61,6 +67,7 @@ export interface Visit {
   requestNote?: string; // Visits › Client request note
   chefIds?: string[]; // Visits › Chef (team), empty = the client's usual chef
   city?: string; // Visits › City (one-off job elsewhere)
+  chefNames?: string[]; // who comes: the chef picked on the visit, else the usual chef
 }
 
 export interface NutriNote {
@@ -151,3 +158,19 @@ export interface Recipe {
   method?: string; // Recipes › Method
   photo?: any; // Recipes › Dish photo
 }
+
+export interface BillingInvoice { id: string; number: string; client: string; subject: string; issueDate?: string; dueDate?: string; amount: number; status: 'Draft' | 'Sent' | 'Overdue' | 'Paid'; paidOn?: string }
+export interface Billing {
+  totals: { toSend: number; waiting: number; overdue: number; paidThisMonth: number };
+  invoices: { toSend: BillingInvoice[]; waiting: BillingInvoice[]; overdue: BillingInvoice[]; paid: BillingInvoice[] };
+  plans: { id: string; name: string; client: string; start?: string; end?: string; billing: string; due: number; invoiced: number; left: number }[];
+  outside: { client: string; days: string[]; meals: number }[];
+  missions: { id: string; date: string; client: string; city?: string; price: number }[];
+}
+export interface ChefPay { month: string; total: number; chefs: { id: string; name: string; count: number; rate?: number; total?: number; visits: { date: string; client: string; city?: string }[] }[] }
+export interface MissionInput { clientId?: string; clientName?: string; city: string; dates: string[]; meal: Meal; time?: string; people: number; chefId?: string; price?: number; note?: string }
+export interface TeamRow {
+  id: string; name: string; club?: string; phase?: Phase; phaseUntil?: string; visitsThisWeek: number; nextVisit?: string; dishes7: number; toComment: number; loved: number; notForMe: number;
+  lastDish?: { name: string; date: string; photo?: any }; away?: { from: string; until: string; reason: AwayReason };
+}
+export interface ChefGuide { contract?: { url: string; name: string }; acceptedOn?: string }

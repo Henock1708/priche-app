@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { t, locale } from '../../i18n';
 import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { currentUser, dishesOfPlayer, getInvoice, getPlayer, invoicesOf, payInvoice, rateDish, requestDays, savePreferences, setAway, upcomingFor, today, REMOTE } from '../../api';
+import { chefNamesOf, currentUser, dishesOfPlayer, sendReferral, getInvoice, getPlayer, invoicesOf, payInvoice, rateDish, requestDays, savePreferences, setAway, upcomingFor, today, REMOTE } from '../../api';
 import { AwayReason, Dish, Meal, Verdict, Visit } from '../../data/types';
 import { Button, Card, Chip, Chips, Field, Icon, Label, Note, Section, T, Title, pic, dayLabel } from '../../components/ui';
 import { WhatsAppButton } from '../../components/WhatsApp';
@@ -55,6 +55,9 @@ export function ClientHome() {
               <T bold>{fmt(v.date, { weekday: 'long', day: 'numeric', month: 'long' })}</T><Chip label={s.label} kind={s.kind} />
             </View>
             <T muted size={13}>{t(v.meal)}{v.time && v.requestStatus !== 'Requested' ? ` · ${v.time}` : ''} · {t(v.people > 1 ? '{n} people' : '{n} person', { n: v.people })}{v.extraGuests ? ` (${t('{n} extra', { n: v.extraGuests })})` : ''}</T>
+            {chefNamesOf(v).length && (!v.requestStatus || v.requestStatus === 'Confirmed') ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="chef" size={15} color={colors.green} /><T size={13} color={colors.green} bold>{t('Your chef: {name}', { name: chefNamesOf(v).join(t(' and ')) })}</T></View>
+            ) : null}
             {v.requestNote ? <T size={13}>“{v.requestNote}”</T> : null}
           </Card>
         );
@@ -252,8 +255,13 @@ export function ClientProfile() {
         <T>{p.awayFrom && (p.awayUntil || p.awayFrom) >= today() ? `${t(REASON[p.awayReason || 'Other'])} · ${fmt(p.awayFrom)} – ${fmt(p.awayUntil || p.awayFrom)}` : t('Not away.')}</T>
         <Chip label={p.awayFrom && (p.awayUntil || p.awayFrom) >= today() ? 'Change' : "I'm away"} kind="line" onPress={() => nav.push({ name: 'ClientAway' })} />
       </Section>
+      <Section title={t('FAMILY ACCESS')}>
+        <T>{p.familyName ? t('{name} also uses the app with you.', { name: p.familyName }) : t('Your partner or a relative can have their own login, to follow your visits and meals.')}</T>
+        {!p.familyName && !currentUser()?.family ? <T muted size={12}>{t('Ask Priche on WhatsApp with their name and email.')}</T> : null}
+      </Section>
       <View style={{ marginTop: 14, gap: 10 }}>
         <Button title="Edit my preferences" onPress={() => nav.push({ name: 'ClientPrefs' })} />
+        <Button title="Invite a teammate" variant="outline" onPress={() => nav.push({ name: 'ClientInvite' })} icon={<Icon name="users" size={18} />} />
         <T muted size={13}>{t('Your chef sees your changes straight away.')}</T>
         <WhatsAppButton />
       </View>
@@ -379,6 +387,43 @@ export function ClientAway() {
       {error ? <T color={colors.amber} size={13}>{error}</T> : null}
       <Button title={busy ? 'Saving…' : 'Save my absence'} disabled={!from || busy} onPress={() => save()} />
       {active ? <Button title="I'm back, end my absence" variant="outline" disabled={busy} onPress={() => save(true)} /> : null}
+    </ScrollView>
+  );
+}
+
+
+// Recommend Priche to a teammate or a friend: Priche calls them.
+export function ClientInvite() {
+  const nav = useNav();
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [club, setClub] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  async function send() {
+    setBusy(true); setError('');
+    try { await sendReferral({ name, phone, club, note }); setSent(true); } catch (e: any) { setError(t(e.message)); } finally { setBusy(false); }
+  }
+  if (sent) return (
+    <View style={{ flex: 1, padding: 24, justifyContent: 'center', gap: 14 }}>
+      <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" color={colors.green} width={2.4} /></View>
+      <Title text={t('Thank |you')} size={34} />
+      <T muted>{t('Priche will contact {name} and tell you how it goes.', { name: name.split(' ')[0] })}</T>
+      <Button title="Back" onPress={() => nav.back()} />
+    </View>
+  );
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <Title text={t('Invite a |teammate')} size={32} />
+      <T muted>{t('A teammate or a friend who would like a chef at home? Leave their details, Priche takes care of the rest.')}</T>
+      <Field label="NAME" value={name} onChangeText={setName} placeholder={t('First and last name')} />
+      <Field label="PHONE" value={phone} onChangeText={setPhone} placeholder="+32 …" />
+      <Field label="CLUB" value={club} onChangeText={setClub} />
+      <Field label="NOTE FOR PRICHE" value={note} onChangeText={setNote} multiline placeholder={t('Just signed, lives alone, likes Italian food…')} />
+      {error ? <T color={colors.amber} size={13}>{error}</T> : null}
+      <Button title={busy ? 'Sending…' : 'Send to Priche'} disabled={busy || !name.trim()} onPress={send} />
     </ScrollView>
   );
 }

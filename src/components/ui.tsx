@@ -78,7 +78,7 @@ export function Field({ label, value, onChangeText, multiline, placeholder, keyb
   return (
     <View style={{ gap: 6, flex: grow ? 1 : undefined, minWidth: 0 }}>
       <Label>{label}</Label>
-      <TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} multiline={multiline} placeholder={placeholder} placeholderTextColor={colors.muted}
+      <TextInput accessibilityLabel={t(label)} value={value} onChangeText={onChangeText} multiline={multiline} placeholder={placeholder} placeholderTextColor={colors.muted}
         keyboardType={keyboardType} autoCapitalize="none" secureTextEntry={secure}
         style={[styles.input, multiline && { height: 72, textAlignVertical: 'top', paddingTop: 10 }]} />
     </View>
