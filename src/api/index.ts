@@ -47,7 +47,20 @@ async function loadAll() {
     ]);
     replace(store.players, players); replace(store.visits, visits); replace(store.dishes, dishes); replace(store.notes, notes);
     config = await http<typeof config>('GET', '/v1/config').catch(() => config);
-    if (session.role === 'client') replace(store.invoices, await http<Invoice[]>('GET', '/v1/invoices'));
+    if (session.role === 'client') {
+      replace(store.invoices, await http<Invoice[]>('GET', '/v1/invoices'));
+      // Back from the Stripe page: confirm the payment at once (web: ?paid=<id>; phone: the invoice just opened for payment).
+      const back = Platform.OS === 'web' && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('paid') : null;
+      if (back && Platform.OS === 'web') history.replaceState(null, '', location.pathname);
+      for (const id of new Set([back, pendingPay].filter(Boolean) as string[])) {
+        const i = getInvoice(id);
+        if (i && i.status !== 'Paid') {
+          const fresh = await http<Invoice | undefined>('POST', `/v1/invoices/${id}/confirm`).catch(() => undefined);
+          if (fresh) Object.assign(i, fresh);
+          if (fresh?.status === 'Paid' && id === pendingPay) pendingPay = null;
+        } else if (id === pendingPay) pendingPay = null;
+      }
+    }
     else replace(store.recipes, await http<Recipe[]>('GET', '/v1/recipes'));
     loadedOnce = true;
   } finally { loading = false; emit(); }
@@ -174,9 +187,11 @@ export async function requestDays(playerId: string, dates: string[], meal: Meal,
   emit();
 }
 // Real app: opens Stripe's secure payment page. Stripe tells the server once paid, and the invoice turns Paid in Airtable.
+let pendingPay: string | null = null;
 export async function payInvoice(id: string, method: string) {
   if (REMOTE) {
     const { url } = await http<{ url: string }>('POST', `/v1/invoices/${id}/checkout`);
+    pendingPay = id;
     if (Platform.OS === 'web') window.location.href = url; else await Linking.openURL(url);
     return;
   }

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { t, getLang, setLang, onLang } from './src/i18n';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -106,6 +106,8 @@ function Shell() {
   const user = currentUser()!;
   const tabs = TABS[kindOf(user)];
   const rootTab = tabs.find((x) => x.route.name === nav.route.name);
+  // Coming back to the app (e.g. from the Stripe payment page): fresh data.
+  useEffect(() => { const sub = AppState.addEventListener('change', (st) => { if (st === 'active') refresh().catch(() => {}); }); return () => sub.remove(); }, []);
   // Tapping a notification opens the matching screen with fresh data.
   useEffect(() => onNotificationTap(async (data) => {
     await refresh().catch(() => {});
