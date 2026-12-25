@@ -6,6 +6,7 @@ import { adminOverview, adminPlanning, adminRequests, adminUpdateVisit, AdminPat
 import { Overview, PlanRow, RequestStatus } from '../../data/types';
 import { Button, Card, Chip, Chips, Field, Icon, Label, Note, Section, T, Title } from '../../components/ui';
 import { useNav } from '../../nav';
+import { MatchBadge } from '../../components/Match';
 import { colors, radius } from '../../theme';
 
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(iso + 'T12:00:00').toLocaleDateString(locale(), o);
@@ -59,6 +60,7 @@ function Row({ r, showDate }: { r: PlanRow; showDate?: boolean }) {
         {r.city ? <T muted size={13}>· {r.city}</T> : null}
         {r.oneOff ? <Chip label="One-off" kind="line" /> : null}
         {r.away ? <Chip label={AWAY[r.away]} kind="amber" /> : null}
+        {r.matchDay ? <Chip label="Match day" kind="green" /> : r.dayBefore ? <Chip label="Day before a match" kind="green" /> : null}
       </View>
     </Card>
   );
@@ -162,6 +164,7 @@ export function AdminVisit({ id }: { id: string }) {
       </Chips>
       {r.away ? <Note title="Player away" text={t('The player marked this day as away ({reason}). Check with him before the chef goes.', { reason: t(AWAY[r.away]).toLowerCase() })} icon={<Icon name="bell" color={colors.amber} />} /> : null}
       {r.requestNote ? <Note title="Client note" text={r.requestNote} icon={<Icon name="chat" color={colors.green} />} /> : null}
+      <MatchBadge dayBefore={r.dayBefore} matchDay={r.matchDay} />
       {r.instructions ? <Note title="Instructions" text={r.instructions} /> : null}
 
       {open ? (

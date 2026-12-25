@@ -523,4 +523,10 @@ export const fr: Record<string, string> = {
   "The report opens in the real app, with the real dishes.": "Le rapport s’ouvre dans la vraie app, avec les vrais plats.",
   "There is no contract to accept yet. Priche will add it.": "Il n’y a pas encore de contrat à accepter. Priche va l’ajouter.",
   "Last: {dish}": "Dernier : {dish}",
+  // match calendars
+  "Match day": "Jour de match",
+  "Day before a match": "Veille de match",
+  "Next match: {day} · {title}": "Prochain match : {day} · {title}",
+  "YOUR NEXT MATCHES": "VOS PROCHAINS MATCHS",
+  "Your chef plans the day before each match with you.": "Votre chef prévoit la veille de chaque match avec vous.",
 };

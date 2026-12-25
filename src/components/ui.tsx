@@ -142,6 +142,7 @@ const paths: Record<string, React.ReactNode> = {
   down: <Path d="M6 9l6 6 6-6" />,
   calendar: <><Rect x={4} y={5} width={16} height={15} rx={2} /><Path d="M4 10h16M9 3v4M15 3v4" /></>,
   chart: <><Path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
+  ball: <><Circle cx={12} cy={12} r={9} /><Path d="M12 7l4 3-1.5 4.5h-5L8 10z" /><Path d="M12 3v4M16 10l4.5-1.5M14.5 14.5l3 4M9.5 14.5l-3 4M8 10L3.5 8.5" /></>,
   heart: <Path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" />,
   out: <><Path d="M15 4h4v16h-4" /><Path d="M10 8l-4 4 4 4M6 12h10" /></>,
 };

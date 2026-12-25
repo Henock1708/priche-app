@@ -39,6 +39,7 @@ export interface Player {
   phase?: Phase; // Clients › Phase, set by the nutritionist
   phaseUntil?: string;
   familyName?: string; // Clients › Family name (client only, when family access is on)
+  nextMatches?: Match[]; // from the club's match calendar
 }
 
 export type Phase = 'Injury' | 'European week' | 'Return to training';
@@ -68,7 +69,12 @@ export interface Visit {
   chefIds?: string[]; // Visits › Chef (team), empty = the client's usual chef
   city?: string; // Visits › City (one-off job elsewhere)
   chefNames?: string[]; // who comes: the chef picked on the visit, else the usual chef
+  dayBefore?: MatchRef; // the player plays the next day (club match calendar)
+  matchDay?: MatchRef; // the player plays this day
 }
+
+export interface MatchRef { title: string; time?: string }
+export interface Match extends MatchRef { date: string; home?: boolean }
 
 export interface NutriNote {
   id: string; // Nutritionist messages record id
@@ -131,6 +137,7 @@ export interface PlanRow {
   city?: string; oneOff: boolean;
   requestStatus?: RequestStatus; requestedBy?: string; requestNote?: string; requestedOn?: string; instructions?: string;
   done: boolean; away?: AwayReason; dishes: number; amount: number;
+  dayBefore?: MatchRef; matchDay?: MatchRef;
 }
 export interface Planning { visits: PlanRow[]; chefs: { id: string; name: string }[] }
 export interface Overview {
@@ -171,6 +178,7 @@ export interface ChefPay { month: string; total: number; chefs: { id: string; na
 export interface MissionInput { clientId?: string; clientName?: string; city: string; dates: string[]; meal: Meal; time?: string; people: number; chefId?: string; price?: number; note?: string }
 export interface TeamRow {
   id: string; name: string; club?: string; phase?: Phase; phaseUntil?: string; visitsThisWeek: number; nextVisit?: string; dishes7: number; toComment: number; loved: number; notForMe: number;
+  nextMatch?: Match;
   lastDish?: { name: string; date: string; photo?: any }; away?: { from: string; until: string; reason: AwayReason };
 }
 export interface ChefGuide { contract?: { url: string; name: string }; acceptedOn?: string }

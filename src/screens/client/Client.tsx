@@ -5,6 +5,7 @@ import { chefNamesOf, currentUser, dishesOfPlayer, sendReferral, getInvoice, get
 import { AwayReason, Dish, Meal, Verdict, Visit } from '../../data/types';
 import { Button, Card, Chip, Chips, Field, Icon, Label, Note, Section, T, Title, pic, dayLabel } from '../../components/ui';
 import { WhatsAppButton } from '../../components/WhatsApp';
+import { MatchBadge } from '../../components/Match';
 import { useNav } from '../../nav';
 import { colors, fonts, radius } from '../../theme';
 
@@ -46,6 +47,18 @@ export function ClientHome() {
           <Icon name="chev" size={18} color={colors.amber} />
         </Card>
       ) : null}
+      {p.nextMatches?.length ? (
+        <View style={{ gap: 6 }}>
+          <Label>{t('YOUR NEXT MATCHES')}</Label>
+          {p.nextMatches.map((m) => (
+            <View key={m.date + m.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Icon name="ball" size={16} color={colors.green} />
+              <T size={14} style={{ flex: 1 }}><T bold size={14}>{fmt(m.date)}{m.time ? ` · ${m.time}` : ''}</T>  {m.title}</T>
+            </View>
+          ))}
+          <T muted size={12}>{t('Your chef plans the day before each match with you.')}</T>
+        </View>
+      ) : null}
       <Label>{t('COMING UP')}</Label>
       {list.map((v) => {
         const s = v.requestStatus ? STATUS[v.requestStatus] : STATUS.Confirmed;
@@ -55,6 +68,7 @@ export function ClientHome() {
               <T bold>{fmt(v.date, { weekday: 'long', day: 'numeric', month: 'long' })}</T><Chip label={s.label} kind={s.kind} />
             </View>
             <T muted size={13}>{t(v.meal)}{v.time && v.requestStatus !== 'Requested' ? ` · ${v.time}` : ''} · {t(v.people > 1 ? '{n} people' : '{n} person', { n: v.people })}{v.extraGuests ? ` (${t('{n} extra', { n: v.extraGuests })})` : ''}</T>
+            <MatchBadge dayBefore={v.dayBefore} matchDay={v.matchDay} />
             {chefNamesOf(v).length && (!v.requestStatus || v.requestStatus === 'Confirmed') ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="chef" size={15} color={colors.green} /><T size={13} color={colors.green} bold>{t('Your chef: {name}', { name: chefNamesOf(v).join(t(' and ')) })}</T></View>
             ) : null}

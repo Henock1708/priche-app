@@ -15,7 +15,7 @@ export const demoClient: User = { id: 'u3', name: 'Leo H.', email: 'leo@example.
 
 export const players: Player[] = [
   {
-    id: 'p1', name: 'Leo H.', club: 'KV Mechelen', address: 'Mechelen', city: 'Mechelen',
+    id: 'p1', name: 'Leo H.', club: 'KV Mechelen', address: 'Mechelen', city: 'Mechelen', nextMatches: [{ date: '2026-12-18', time: '20:45', title: 'KV Mechelen - Club Brugge', home: true }, { date: '2026-12-26', time: '18:15', title: 'Anderlecht - KV Mechelen' }, { date: '2027-01-17', time: '18:30', title: 'KV Mechelen - Gent', home: true }], 
     allergies: ['Lactose'], neverOnThePlate: ['Mushrooms', 'Shellfish'],
     loves: ['Salmon', 'Chicken', 'Rice'], doesntLike: ['Celery'],
     favouriteDishes: 'Teriyaki salmon, chicken curry',
@@ -26,7 +26,7 @@ export const players: Player[] = [
     chefNotes: 'Prefers sauce on the side.',
   },
   {
-    id: 'p2', name: 'Bouke B.', club: 'KV Mechelen', address: 'Mechelen', city: 'Mechelen',
+    id: 'p2', name: 'Bouke B.', club: 'KV Mechelen', address: 'Mechelen', city: 'Mechelen', nextMatches: [{ date: '2026-12-18', time: '20:45', title: 'KV Mechelen - Club Brugge', home: true }, { date: '2026-12-26', time: '18:15', title: 'Anderlecht - KV Mechelen' }, { date: '2027-01-17', time: '18:30', title: 'KV Mechelen - Gent', home: true }], 
     allergies: [], neverOnThePlate: ['Olives'], loves: ['Beef', 'Potatoes'], doesntLike: [],
     matchDayFood: 'Rice and chicken, no sauce.',
     juicesAndSnacks: 'Orange and carrot. Sweet snacks.',
@@ -50,7 +50,7 @@ export const recipes: Recipe[] = [
 ];
 
 export const visits: Visit[] = [
-  { id: 'v1', date: '2026-12-17', time: '17:30', playerIds: ['p1', 'p2'], people: 2, meal: 'Dinner',
+  { id: 'v1', date: '2026-12-17', time: '17:30', playerIds: ['p1', 'p2'], people: 2, meal: 'Dinner', dayBefore: { title: 'KV Mechelen - Club Brugge', time: '20:45' },
     instructions: 'Meal with extra carbs for Bouke.', done: false, receipts: [] },
   { id: 'v2', date: '2026-12-17', time: '20:00', playerIds: ['p3'], people: 1, meal: 'Dinner', done: false, receipts: [] },
   { id: 'v3', date: '2026-12-14', time: '17:30', playerIds: ['p1', 'p2'], people: 2, meal: 'Dinner', done: true, receipts: [] },

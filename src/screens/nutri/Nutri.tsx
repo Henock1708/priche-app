@@ -43,6 +43,7 @@ export function NutriTeam() {
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {r.phase ? <Chip label={PHASE[r.phase].label} kind={PHASE[r.phase].kind} /> : null}
+              {r.nextMatch ? <Chip label={t('Next match: {day} · {title}', { day: day(r.nextMatch.date), title: r.nextMatch.title })} kind="line" /> : null}
               {r.away ? <Chip label={t('Away {from} – {until}', { from: day(r.away.from), until: day(r.away.until) })} kind="amber" /> : null}
               <Chip label={t(r.visitsThisWeek > 1 ? '{n} visits this week' : '{n} visit this week', { n: r.visitsThisWeek })} kind="line" />
               <Chip label={t('{n} dishes in 7 days', { n: r.dishes7 })} kind="line" />

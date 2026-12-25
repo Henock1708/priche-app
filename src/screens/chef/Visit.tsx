@@ -3,6 +3,7 @@ import { t, locale } from '../../i18n';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import { dishesOfVisit, getVisit, playersOf, updateVisit } from '../../api';
 import { WhatsAppButton } from '../../components/WhatsApp';
+import { MatchBadge } from '../../components/Match';
 import { Button, Chip, Chips, Field, Icon, Label, T, Title, pic, dayLabel } from '../../components/ui';
 import { useNav } from '../../nav';
 import { colors } from '../../theme';
@@ -30,6 +31,7 @@ export default function Visit({ id }: { id: string }) {
         {v.done ? <Chip label={t('Done')} kind="ok" /> : null}
         {ps.map((p) => <Chip key={p.id} label={t('{name} profile →', { name: p.name })} kind="line" onPress={() => nav.push({ name: 'Player', id: p.id })} />)}
       </Chips>
+      <MatchBadge dayBefore={v.dayBefore} matchDay={v.matchDay} />
 
       <View>
         <Label>{t('DISHES COOKED')}</Label>

@@ -6,6 +6,7 @@ import { Card, Chip, Chips, Icon, Note, T, Title } from '../../components/ui';
 import { useNav } from '../../nav';
 import { WhatsAppButton } from '../../components/WhatsApp';
 import { PHASE } from '../nutri/Nutri';
+import { MatchBadge } from '../../components/Match';
 import { colors, fonts } from '../../theme';
 
 // Monday to Sunday of the current week
@@ -55,6 +56,7 @@ export default function Today() {
               </View>
               <Title text={ps.map((p) => p.name).join(t(' and '))} size={26} color={fg} />
               <T size={13} color={sub}>{[t(v.meal), ps[0]?.address].filter(Boolean).join(' · ')}</T>
+              <MatchBadge dayBefore={v.dayBefore} matchDay={v.matchDay} dark={dark} />
               {v.instructions ? <T size={13} color={fg} style={{ borderTopWidth: 1, borderColor: dark ? '#3A322B' : colors.line, paddingTop: 9 }}><T bold size={13} color={fg}>{t('From Priche')}</T> · {v.instructions}</T> : null}
             </Card>
             {dark && (allergies.length || never.length || ps.some((p) => p.phase)) ? (
