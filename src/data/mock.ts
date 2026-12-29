@@ -15,7 +15,7 @@ export const demoClient: User = { id: 'u3', name: 'Leo H.', email: 'leo@example.
 
 export const players: Player[] = [
   {
-    id: 'p1', name: 'Leo H.', club: 'KV Mechelen', address: 'Mechelen', city: 'Mechelen', nextMatches: [{ date: '2026-12-18', time: '20:45', title: 'KV Mechelen - Club Brugge', home: true }, { date: '2026-12-26', time: '18:15', title: 'Anderlecht - KV Mechelen' }, { date: '2027-01-17', time: '18:30', title: 'KV Mechelen - Gent', home: true }], 
+    id: 'p1', name: 'Leo H.', club: 'KV Mechelen', address: 'Mechelen', city: 'Mechelen', nextMatches: [{ date: '2026-12-18', time: '20:45', title: 'KV Mechelen - Club Brugge', home: true }, { date: '2026-12-26', time: '18:15', title: 'Anderlecht - KV Mechelen', home: false }, { date: '2027-01-10', time: '18:30', title: 'Standard - KV Mechelen', home: false }, { date: '2027-01-17', time: '18:30', title: 'KV Mechelen - Gent', home: true }, { date: '2027-01-24', time: '16:00', title: 'KV Mechelen - Genk', home: true }], plan: { start: '2027-01-01', end: '2027-01-31', visitsPerWeek: 4, peopleIncluded: 2, extraPerPerson: 15 }, 
     allergies: ['Lactose'], neverOnThePlate: ['Mushrooms', 'Shellfish'],
     loves: ['Salmon', 'Chicken', 'Rice'], doesntLike: ['Celery'],
     favouriteDishes: 'Teriyaki salmon, chicken curry',

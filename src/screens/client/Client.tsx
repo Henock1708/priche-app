@@ -89,14 +89,28 @@ export function ClientHome() {
 export function ClientRequest() {
   const nav = useNav();
   const p = me();
-  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() + 1 + i); return d.toISOString().slice(0, 10); });
+  const plan = p.plan;
+  const perWeek = plan?.visitsPerWeek;
+  const included = plan?.peopleIncluded || 1;
+  const extra = plan?.extraPerPerson;
+  // From tomorrow, whole weeks (Monday to Sunday), five weeks or to the end of the plan.
+  const iso = (x: Date) => x.toISOString().slice(0, 10);
+  const add = (d: string, n: number) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return iso(x); };
+  const first = add(today(), 1);
+  const monday = add(first, -((new Date(first + 'T12:00:00Z').getUTCDay() + 6) % 7));
+  const lastWanted = plan?.end && plan.end > add(first, 34) ? (plan.end < add(first, 62) ? plan.end : add(first, 62)) : add(first, 34);
+  const weeks: string[][] = [];
+  for (let w = monday; w <= lastWanted; w = add(w, 7)) weeks.push(Array.from({ length: 7 }, (_, i) => add(w, i)));
+  const matchOn = new Map((p.nextMatches || []).map((m) => [m.date, m]));
   const taken = new Set(upcomingFor(p.id).map((v) => v.date));
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<Record<string, number>>({});
   const [meal, setMeal] = useState<Meal>('Dinner');
-  const [guests, setGuests] = useState(0);
   const [note, setNote] = useState('');
   const [sent, setSent] = useState(false);
-  const toggle = (d: string) => setPicked((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d]));
+  const [busy, setBusy] = useState(false);
+  const n = Object.keys(picked).length;
+  const toggle = (d: string) => setPicked((x) => { const y = { ...x }; if (y[d]) delete y[d]; else y[d] = included; return y; });
+  const people = (d: string, by: number) => setPicked((x) => ({ ...x, [d]: Math.max(1, Math.min(10, (x[d] || included) + by)) }));
 
   if (sent) return (
     <View style={{ flex: 1, padding: 24, justifyContent: 'center', gap: 14 }}>
@@ -107,42 +121,96 @@ export function ClientRequest() {
     </View>
   );
 
+  const weekTitle = (w: string[]) => {
+    const a = new Date(w[0] + 'T12:00:00'), b = new Date(w[6] + 'T12:00:00');
+    return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${fmt(w[6], { day: 'numeric', month: 'long' })}` : `${fmt(w[0], { day: 'numeric', month: 'short' })} – ${fmt(w[6], { day: 'numeric', month: 'short' })}`;
+  };
+
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <Title text={t('Request |days')} size={32} />
-      <Label>{t('PICK YOUR DAYS')}</Label>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {days.map((d) => {
-          const on = picked.includes(d); const busy = taken.has(d);
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+        <Title text={t('Plan your |chef days')} size={32} />
+        <T muted>{t('Pick the days that suit you around training and matches, set the number of people, then send. Priche confirms each day with your chef.')}</T>
+        {perWeek ? (
+          <View style={{ flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line, paddingVertical: 10 }}>
+            <View style={{ flex: 1, alignItems: 'center' }}><T size={30} style={{ fontFamily: fonts.serif }}>{n}</T><T muted size={12}>{t('days chosen')}</T></View>
+            <View style={{ flex: 1, alignItems: 'center', borderLeftWidth: 1, borderColor: colors.line }}><T size={30} style={{ fontFamily: fonts.serif }}>{perWeek}</T><T muted size={12}>{t('visits a week in your plan')}</T></View>
+            <View style={{ flex: 1, alignItems: 'center', borderLeftWidth: 1, borderColor: colors.line }}><T size={30} style={{ fontFamily: fonts.serif }}>{included}</T><T muted size={12}>{included > 1 ? t('people included') : t('person included')}</T></View>
+          </View>
+        ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+          <Legend bg={colors.green} label={t('chef visit')} />
+          <Legend bg={colors.sand} label={t('match day')} />
+          <Legend dashed label={t('already planned')} />
+        </View>
+        {weeks.map((w) => {
+          const count = w.filter((d) => picked[d] || taken.has(d)).length;
+          if (w[6] < first) return null;
           return (
-            <Pressable key={d} disabled={busy} onPress={() => toggle(d)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: busy }}
-              style={{ width: '13.5%', alignItems: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: on ? colors.green : busy ? colors.sand : colors.card, borderWidth: 1, borderColor: on ? colors.green : colors.line, opacity: busy ? 0.6 : 1 }}>
-              <T size={11} color={on ? colors.onDarkMuted : colors.muted}>{fmt(d, { weekday: 'short' })}</T>
-              <T bold color={on ? colors.onDark : colors.ink}>{fmt(d, { day: 'numeric' })}</T>
-              {busy ? <T size={9} color={colors.muted}>{t('booked')}</T> : null}
-            </Pressable>
+            <View key={w[0]} style={{ gap: 10 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', borderBottomWidth: 1, borderColor: colors.line, paddingBottom: 8 }}>
+                <T size={24} style={{ fontFamily: fonts.serif }}>{weekTitle(w)}</T>
+                {perWeek ? <T size={13} color={count > perWeek ? colors.amber : colors.muted}>{t('{n} of {max} visits', { n: count, max: perWeek })}{count > perWeek ? ` · ${t('{n} more than your plan', { n: count - perWeek })}` : ''}</T> : null}
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {w.filter((d) => d >= first).map((d) => {
+                  const m = matchOn.get(d), before = matchOn.get(add(d, 1));
+                  const past = d < first, booked = taken.has(d), away = m?.home === false;
+                  const on = !!picked[d], ppl = picked[d] || included;
+                  const fg = on ? colors.onDark : colors.ink, mut = on ? colors.onDarkMuted : colors.muted;
+                  return (
+                    <View key={d} style={{ width: '48.6%', minHeight: 118, padding: 11, gap: 6, borderRadius: radius.sm, borderWidth: 1, borderStyle: booked ? 'dashed' : 'solid',
+                      borderColor: on ? colors.green : m ? colors.sand : colors.line, backgroundColor: on ? colors.green : m ? colors.sand : colors.card, opacity: past ? 0.45 : 1 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                        <T size={13} color={mut}>{fmt(d, { weekday: 'short' })}</T>
+                        <T size={28} color={fg} style={{ fontFamily: fonts.serif }}>{fmt(d, { day: 'numeric' })}</T>
+                      </View>
+                      {m ? <T size={13} bold color={fg}>{t('Match day')}</T> : before ? <T size={13} color={fg}>{t('Day before the match')}</T> : null}
+                      {m ? <T size={12} color={fg}>{m.title}{m.time ? `\n${m.time}` : ''}{m.home === true ? ` · ${t('home')}` : away ? ` · ${t('away')}` : ''}</T> : null}
+                      <View style={{ marginTop: 'auto', gap: 6 }}>
+                        {past ? null : booked ? <T size={12} color={mut}>{t('Already planned')}</T> : away ? <T size={12} color={mut}>{t('Away match, no visit')}</T> : (
+                          <Pressable onPress={() => toggle(d)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t('chef visit')} ${fmt(d)}`}
+                            style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7, paddingHorizontal: 9, borderWidth: 1, borderRadius: 8, borderColor: on ? colors.onDark : colors.line }}>
+                            <T size={13} color={on ? colors.onDark : colors.muted}>{t('chef visit')}</T><T size={13} color={on ? colors.onDark : colors.muted}>{on ? '✓' : '+'}</T>
+                          </Pressable>
+                        )}
+                        {on ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <T size={11} color={mut}>{t('people')}{extra && ppl > included ? ` · +${eur((ppl - included) * extra)}` : ''}</T>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              <Pressable accessibilityLabel={t('One person fewer')} disabled={ppl <= 1} onPress={() => people(d, -1)} style={[miniBtn, { opacity: ppl <= 1 ? 0.35 : 1 }]}><T color={colors.onDark}>−</T></Pressable>
+                              <T bold color={colors.onDark}>{ppl}</T>
+                              <Pressable accessibilityLabel={t('One person more')} disabled={ppl >= 10} onPress={() => people(d, 1)} style={miniBtn}><T color={colors.onDark}>+</T></Pressable>
+                            </View>
+                          </View>
+                        ) : null}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
           );
         })}
-      </View>
-      <View style={{ gap: 6 }}><Label>{t('MEAL')}</Label><Chips>{(['Lunch', 'Dinner'] as Meal[]).map((m) => <Chip key={m} label={m} kind={m === meal ? 'green' : 'line'} onPress={() => setMeal(m)} />)}</Chips></View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: 12, backgroundColor: colors.card }}>
-        <View style={{ flex: 1 }}><T bold>{t('Extra guests')}</T><T muted size={12}>{t('Family or friends eating with you. Added to your next invoice.')}</T></View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Pressable accessibilityLabel={t('One guest less')} onPress={() => setGuests((g) => Math.max(0, g - 1))} style={stepBtn}><T bold size={18}>−</T></Pressable>
-          <T bold size={16}>{guests}</T>
-          <Pressable accessibilityLabel={t('One guest more')} onPress={() => setGuests((g) => Math.min(8, g + 1))} style={stepBtn}><T bold size={18}>+</T></Pressable>
+        <View style={{ gap: 6 }}><Label>{t('MEAL')}</Label><Chips>{(['Lunch', 'Dinner'] as Meal[]).map((m) => <Chip key={m} label={t(m)} kind={m === meal ? 'green' : 'line'} onPress={() => setMeal(m)} />)}</Chips></View>
+        <View style={{ gap: 6 }}>
+          <Label>{t('NOTE FOR PRICHE')}</Label>
+          <TextInput accessibilityLabel={t('Note for Priche')} value={note} onChangeText={setNote} multiline placeholder={t('Match on Saturday, my parents are visiting…')} placeholderTextColor={colors.muted}
+            style={{ fontFamily: fonts.sans, fontSize: 15, color: colors.ink, padding: 12, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, minHeight: 64, textAlignVertical: 'top' }} />
         </View>
+        {extra ? <T muted size={12}>{t('Each visit cooks for up to {n} at no extra cost. Each extra guest is {price} for that visit.', { n: included, price: eur(extra) })}</T> : null}
+      </ScrollView>
+      <View style={{ padding: 14, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.bg }}>
+        <Button title={n ? t(n > 1 ? 'Send my plan · {n} days' : 'Send my plan · {n} day', { n }) : t('Pick at least one day')} disabled={!n || busy}
+          onPress={async () => { setBusy(true); try { const dates = Object.keys(picked).sort(); await requestDays(p.id, dates, meal, 0, note, picked); setSent(true); } finally { setBusy(false); } }} />
       </View>
-      <View style={{ gap: 6 }}>
-        <Label>{t('NOTE FOR PRICHE')}</Label>
-        <TextInput accessibilityLabel={t('Note for Priche')} value={note} onChangeText={setNote} multiline placeholder={t('Match on Saturday, my parents are visiting…')} placeholderTextColor={colors.muted}
-          style={{ fontFamily: fonts.sans, fontSize: 15, color: colors.ink, padding: 12, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, minHeight: 64, textAlignVertical: 'top' }} />
-      </View>
-      <Button title={picked.length ? t(picked.length > 1 ? 'Send request · {n} days' : 'Send request · {n} day', { n: picked.length }) : t('Pick at least one day')} disabled={!picked.length}
-        onPress={async () => { await requestDays(p.id, picked.sort(), meal, guests, note); setSent(true); }} />
-    </ScrollView>
+    </View>
   );
 }
+function Legend({ bg, dashed, label }: { bg?: string; dashed?: boolean; label: string }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 13, height: 13, backgroundColor: bg, borderWidth: 1, borderColor: bg || colors.muted, borderStyle: dashed ? 'dashed' : 'solid' }} /><T muted size={12}>{label}</T></View>;
+}
+const miniBtn = { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: colors.onDarkMuted, alignItems: 'center' as const, justifyContent: 'center' as const };
 const stepBtn = { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.line, alignItems: 'center' as const, justifyContent: 'center' as const };
 
 export function ClientMeals() {

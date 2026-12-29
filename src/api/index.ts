@@ -180,10 +180,10 @@ export async function addNote(text: string, playerId?: string) {
   if (REMOTE) { replace(store.notes, await http<NutriNote[]>('POST', '/v1/notes', { text, playerId })); emit(); return; }
   store.notes.push({ id: 'n' + Date.now(), text: text.trim(), playerId, date: today(), author: session?.name || 'Nutritionist' }); emit();
 }
-export async function requestDays(playerId: string, dates: string[], meal: Meal, extraGuests: number, note: string) {
-  if (REMOTE) { await http('POST', '/v1/requests', { dates, meal, extraGuests, note }); await loadAll(); return; }
-  dates.forEach((date, i) => store.visits.push({ id: 'req' + Date.now() + i, date, playerIds: [playerId], people: 1 + extraGuests, meal, done: false, receipts: [],
-    requestStatus: 'Requested', requestedBy: 'Client (app)', extraGuests, requestNote: note || undefined }));
+export async function requestDays(playerId: string, dates: string[], meal: Meal, extraGuests: number, note: string, people: Record<string, number> = {}) {
+  if (REMOTE) { await http('POST', '/v1/requests', { dates, meal, extraGuests, note, people }); await loadAll(); return; }
+  dates.forEach((date, i) => store.visits.push({ id: 'req' + Date.now() + i, date, playerIds: [playerId], people: people[date] || 1 + extraGuests, meal, done: false, receipts: [],
+    requestStatus: 'Requested', requestedBy: 'Client (app)', extraGuests: Math.max(0, (people[date] || 1 + extraGuests) - 1), requestNote: note || undefined }));
   emit();
 }
 // Real app: opens Stripe's secure payment page. Stripe tells the server once paid, and the invoice turns Paid in Airtable.

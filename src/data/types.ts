@@ -40,6 +40,7 @@ export interface Player {
   phaseUntil?: string;
   familyName?: string; // Clients › Family name (client only, when family access is on)
   nextMatches?: Match[]; // from the club's match calendar
+  plan?: { start?: string; end?: string; visitsPerWeek?: number; peopleIncluded?: number; extraPerPerson?: number }; // the player's own plan (his app only)
 }
 
 export type Phase = 'Injury' | 'European week' | 'Return to training';
