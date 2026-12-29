@@ -2,7 +2,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { t, locale } from '../../i18n';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { adminOverview, adminPlanning, adminRequests, adminUpdateVisit, AdminPatch, getVisit, today } from '../../api';
+import { adminChangeVisit, adminOverview, adminPlanning, adminRequests, adminUpdateVisit, AdminPatch, getVisit, today } from '../../api';
+import { ask } from './Admin3';
 import { Overview, PlanRow, RequestStatus } from '../../data/types';
 import { Button, Card, Chip, Chips, Field, Icon, Label, Note, Section, T, Title } from '../../components/ui';
 import { useNav } from '../../nav';
@@ -61,6 +62,7 @@ function Row({ r, showDate }: { r: PlanRow; showDate?: boolean }) {
         {r.oneOff ? <Chip label="One-off" kind="line" /> : null}
         {r.away ? <Chip label={AWAY[r.away]} kind="amber" /> : null}
         {r.matchDay ? <Chip label="Match day" kind="green" /> : r.dayBefore ? <Chip label="Day before a match" kind="green" /> : null}
+        {r.chefOff?.length ? <Chip label={t('{name} is off', { name: r.chefOff.map((o) => o.name).join(', ') })} kind="amber" /> : null}
       </View>
     </Card>
   );
@@ -90,7 +92,10 @@ export function AdminPlanning() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
-      <Title text={t('Planning, |all chefs')} size={32} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <Title text={t('Planning, |all chefs')} size={32} />
+        <PlusButton />
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Previous week')} onPress={() => setStart(addDays(start, -7))} hitSlop={10} style={arrow}><Icon name="back" size={18} /></Pressable>
         <Pressable accessibilityRole="button" onPress={() => setStart(monday(today()))}>
@@ -193,6 +198,7 @@ export function AdminVisit({ id }: { id: string }) {
       </View>
       <Button title={busy ? 'Saving…' : 'Save time and city'} variant="outline" disabled={busy} onPress={() => save({ time, city })} />
       {msg ? <T size={13} color={colors.green} bold>{msg}</T> : null}
+      {!r.done ? <MoveCancel id={r.id} date={r.date} onMoved={(date) => setR({ ...r, date })} /> : null}
       {getVisit(r.id) ? <Button title="Open the visit sheet (dishes)" variant="outline" onPress={() => nav.push({ name: 'Visit', id: r.id })} icon={<Icon name="book" size={18} />} /> : null}
       <Pressable accessibilityRole="button" onPress={() => nav.back()}><T bold style={{ textDecorationLine: 'underline', textAlign: 'center' }}>{t('Back')}</T></Pressable>
     </ScrollView>
@@ -255,10 +261,11 @@ function Alert({ title, help, list }: { title: string; help: string; list: PlanR
   );
 }
 export function AdminOverview() {
+  const nav = useNav();
   const { data, error, busy, reload } = useLoad(adminOverview, []);
-  if (data) Object.values(data.alerts).forEach(remember);
+  if (data) [data.alerts.noDish, data.alerts.openRequests, data.alerts.awayButVisit, data.alerts.noChef, data.alerts.chefOff || []].forEach(remember);
   const a = data?.alerts;
-  const none = a && !a.noDish.length && !a.openRequests.length && !a.awayButVisit.length && !a.noChef.length;
+  const none = a && !a.noDish.length && !a.openRequests.length && !a.awayButVisit.length && !a.noChef.length && !(a.chefOff || []).length && !(a.plansEnding || []).length;
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
       <Title text={t('Priche |at a glance')} size={32} />
@@ -270,6 +277,14 @@ export function AdminOverview() {
         <Alert title="Visits with no dish noted" help="Last 3 weeks. Ask the chef to add the dishes." list={a!.noDish} />
         <Alert title="Visits while the player is away" help="Holidays, camp or national team. Cancel or move them." list={a!.awayButVisit} />
         <Alert title="Visits with no chef" help="Pick a chef in the planning." list={a!.noChef} />
+        <Alert title="Visits on a chef's day off" help="Pick another chef for these days." list={a!.chefOff || []} />
+        {a!.plansEnding?.length ? (
+          <Pressable accessibilityRole="button" onPress={() => nav.push({ name: 'AdminPlans' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.amberSoft, borderRadius: radius.md, padding: 12 }}>
+            <View style={{ minWidth: 26, height: 26, borderRadius: 13, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}><T bold size={13} color={colors.onDark}>{a!.plansEnding.length}</T></View>
+            <View style={{ flex: 1 }}><T bold>{t('Plans ending within 7 days')}</T><T size={12} color={colors.amber}>{a!.plansEnding.map((p) => p.clients.join(' & ')).join(', ')}</T></View>
+            <Icon name="chev" size={18} color={colors.amber} />
+          </Pressable>
+        ) : null}
 
         <Label>{fmt(data.month + '-01', { month: 'long', year: 'numeric' }).toUpperCase()}</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -285,5 +300,43 @@ export function AdminOverview() {
         </Section> : null}
       </> : null}
     </ScrollView>
+  );
+}
+
+function PlusButton() {
+  const nav = useNav();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t('Add visits')} onPress={() => nav.push({ name: 'AdminNewVisit' })}
+      style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name="plus" size={20} color={colors.onDark} />
+    </Pressable>
+  );
+}
+
+function MoveCancel({ id, date, onMoved }: { id: string; date: string; onMoved: (d: string) => void }) {
+  const nav = useNav();
+  const [to, setTo] = useState(date);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  async function move() {
+    setBusy(true); setMsg('');
+    try { await adminChangeVisit(id, { date: to }); onMoved(to); setMsg(t('Moved. The chef and the client get a notification.')); } catch (e: any) { setMsg(t(e.message)); } finally { setBusy(false); }
+  }
+  function cancel() {
+    ask(t('Cancel this visit?'), t('The chef and the client get a notification. The day is no longer invoiced.'), async () => {
+      setBusy(true);
+      try { await adminChangeVisit(id, { status: 'Cancelled' }); rows.delete(id); nav.back(); } catch (e: any) { setMsg(t(e.message)); setBusy(false); }
+    });
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <Label>{t('MOVE OR CANCEL')}</Label>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+        <Field grow label="NEW DAY" value={to} onChangeText={setTo} placeholder="2027-01-15" />
+        <View style={{ flex: 1 }}><Button title={busy ? 'Saving…' : 'Move'} variant="outline" disabled={busy || to === date || !/^\d{4}-\d{2}-\d{2}$/.test(to)} onPress={move} /></View>
+      </View>
+      <Chip label="Cancel this visit" kind="amber" onPress={busy ? undefined : cancel} />
+      {msg ? <T size={13} color={colors.green} bold>{msg}</T> : null}
+    </View>
   );
 }

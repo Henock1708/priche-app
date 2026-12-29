@@ -4,7 +4,7 @@
 // Screens read from the local store synchronously; loads and changes refresh it and re-render.
 import { Linking, Platform } from 'react-native';
 import * as mock from '../data/mock';
-import { AwayReason, Billing, ChefGuide, ChefMonth, ChefPay, MissionInput, Phase, TeamRow, Dish, Invoice, Meal, NutriNote, Overview, Planning, PlanRow, Player, Recipe, Role, User, Verdict, Visit } from '../data/types';
+import { Accounts, AdminMessage, Plan, PlanInput, TimeOff, AwayReason, Billing, ChefGuide, ChefMonth, ChefPay, MissionInput, Phase, TeamRow, Dish, Invoice, Meal, NutriNote, Overview, Planning, PlanRow, Player, Recipe, Role, User, Verdict, Visit } from '../data/types';
 import { http, setToken, getStoredToken } from './http';
 import { registerPhone, unregisterPhone } from '../notifications';
 import { getLang } from '../i18n';
@@ -367,3 +367,86 @@ export async function acceptContract(): Promise<string> {
   return new Date().toISOString();
 }
 export async function openUrl(url: string) { if (Platform.OS === 'web') window.open(url, '_blank'); else await Linking.openURL(url); }
+
+
+// ---- admin part 3: move/cancel, add visits, plans, invoices, accounts, messages, chefs' time off
+const send = <X,>(method: string, path: string, body?: unknown) => http<X>(method, path, body);
+export async function adminChangeVisit(id: string, change: { status?: 'Cancelled' | 'Scheduled'; date?: string }) {
+  if (REMOTE) { await send('PATCH', `/v1/admin/visits/${id}/status`, change); await loadAll(); return; }
+  const v = getVisit(id); if (v) { if (change.date) v.date = change.date; if (change.status === 'Cancelled') store.visits.splice(store.visits.indexOf(v), 1); } emit();
+}
+export type NewVisits = { clientIds: string[]; dates: string[]; meal: Meal; time?: string; people: number; chefId?: string; instructions?: string; kind: 'visit' | 'meal' };
+export async function adminAddVisits(n: NewVisits) {
+  if (REMOTE) { const r = await send<{ created: number }>('POST', '/v1/admin/visits', n); await loadAll(); return r; }
+  n.dates.forEach((date, i) => store.visits.push({ id: 'nv' + Date.now() + i, date, time: n.time, playerIds: n.clientIds, people: n.people, meal: n.meal, done: false, receipts: [], chefIds: n.chefId ? [n.chefId] : [], instructions: n.instructions }));
+  emit(); return { created: n.dates.length };
+}
+const mockPlans: Plan[] = [
+  { id: 'pl1', name: 'Leo H. & Bouke B. · 2 Nov – 6 Dec 2026', clientIds: ['p1', 'p2'], clients: ['Leo H.', 'Bouke B.'], start: '2026-11-02', end: '2026-12-06', status: 'Ended', billing: 'Per visit & meal', pricePerVisit: 225, pricePerMeal: 30, chefVisits: 9, meals: 20, due: 2420, invoiced: 0, left: 2420, daysLeft: -11 },
+  { id: 'pl2', name: 'Jordan K. · 1 Dec – 20 Dec 2026', clientIds: ['p3'], clients: ['Jordan K.'], start: '2026-12-01', end: '2026-12-20', status: 'Active', billing: 'Fixed price', price: 1980, chefVisits: 6, meals: 6, due: 1980, invoiced: 1980, left: 0, daysLeft: 3 },
+];
+export async function adminPlans(): Promise<{ plans: Plan[]; endingSoon: Plan[] }> {
+  if (REMOTE) return fromServer('/v1/admin/plans');
+  return { plans: mockPlans, endingSoon: mockPlans.filter((p) => p.daysLeft !== undefined && p.daysLeft >= 0 && p.daysLeft <= 7) };
+}
+export async function adminCreatePlan(p: PlanInput) {
+  if (REMOTE) return send<{ id: string; name: string; linked: number }>('POST', '/v1/admin/plans', p);
+  const names = p.clientIds.map((id) => getPlayer(id)?.name || '?');
+  mockPlans.unshift({ id: 'pl' + Date.now(), name: `${names.join(' & ')} · ${p.start} – ${p.end}`, clientIds: p.clientIds, clients: names, start: p.start, end: p.end, status: 'Active', billing: p.billing,
+    price: Number(p.price) || undefined, pricePerVisit: Number(p.pricePerVisit) || undefined, chefVisits: 0, meals: 0, due: Number(p.price) || 0, invoiced: 0, left: Number(p.price) || 0 });
+  return { id: mockPlans[0].id, name: mockPlans[0].name, linked: 0 };
+}
+export async function adminUpdatePlan(id: string, change: { end?: string; status?: Plan['status'] }) {
+  if (REMOTE) return send('PATCH', `/v1/admin/plans/${id}`, change);
+  const p = mockPlans.find((x) => x.id === id); if (p) Object.assign(p, change);
+}
+export async function adminInvoiceFromPlan(planId: string) {
+  if (REMOTE) return send<{ id: string; number: string; amount: number }>('POST', `/v1/admin/plans/${planId}/invoice`, {});
+  const p = mockPlans.find((x) => x.id === planId)!; const amount = p.left; p.invoiced += amount; p.left = 0;
+  return { id: 'inv' + Date.now(), number: '2026-152', amount };
+}
+export async function adminSendInvoice(id: string) { if (REMOTE) return send('POST', `/v1/admin/invoices/${id}/send`); }
+export async function adminRemindInvoice(id: string) { if (REMOTE) return send('POST', `/v1/admin/invoices/${id}/remind`); }
+let mockAccounts: Accounts = {
+  team: [{ id: 'u6', name: 'Hiram', email: 'hiram@priche.be', role: 'Admin', state: 'active' }, { id: 'u5', name: 'Karim', email: 'karim@chef.be', role: 'Chef', state: 'waiting' }, { id: 'u1', name: 'Sarah', email: 'sarah@chef.be', role: 'Chef', state: 'active' }, { id: 'u7', name: 'Julie', email: 'julie@club.be', role: 'Nutritionist', state: 'off' }],
+  clients: [{ id: 'p2', name: 'Bouke B.', email: '', state: 'off' }, { id: 'p3', name: 'Jordan K.', email: 'jordan@mail.be', state: 'waiting' }, { id: 'p1', name: 'Leo H.', email: 'leo@mail.be', state: 'active', family: 'Emma (partner)' }],
+};
+export async function adminAccounts(): Promise<Accounts> { return REMOTE ? fromServer<Accounts>('/v1/admin/accounts') : mockAccounts; }
+export async function adminUpdateAccount(kind: 'team' | 'client', id: string, change: { email?: string; appAccess?: boolean; firstPassword?: string }): Promise<Accounts> {
+  if (REMOTE) return send<Accounts>('PATCH', `/v1/admin/accounts/${kind}/${id}`, change);
+  if (change.firstPassword !== undefined && change.firstPassword.length < 8) throw new Error('The first password needs at least 8 characters.');
+  const list = kind === 'team' ? mockAccounts.team : mockAccounts.clients;
+  const a = list.find((x) => x.id === id)!;
+  if (change.email !== undefined) a.email = change.email;
+  if (change.appAccess !== undefined) a.state = change.appAccess ? (a.state === 'off' ? 'noPassword' : a.state) : 'off';
+  if (change.firstPassword) a.state = 'waiting';
+  mockAccounts = { ...mockAccounts }; return mockAccounts;
+}
+let mockMessages: AdminMessage[] = [
+  { id: 'm1', text: 'Leo needs more carbs on Thursday and Friday before the match.', date: '2026-12-16', author: 'Julie', player: 'Leo H.', topic: 'Request', status: 'New' },
+  { id: 'm2', text: 'The salmon dish was perfect, keep it in the rotation.', date: '2026-12-12', author: 'Julie', player: 'Bouke B.', topic: 'Positive feedback', status: 'Handled', reply: 'Thanks Julie, we keep it.' },
+];
+export async function adminMessages(): Promise<AdminMessage[]> { return REMOTE ? fromServer<AdminMessage[]>('/v1/admin/messages') : mockMessages; }
+export async function adminReply(id: string, reply: string): Promise<AdminMessage[]> {
+  if (REMOTE) return send<AdminMessage[]>('POST', `/v1/admin/messages/${id}/reply`, { reply });
+  mockMessages = mockMessages.map((m) => (m.id === id ? { ...m, reply, status: 'Handled' } : m)); return mockMessages;
+}
+export async function adminMarkMessage(id: string, status: AdminMessage['status']): Promise<AdminMessage[]> {
+  if (REMOTE) return send<AdminMessage[]>('PATCH', `/v1/admin/messages/${id}`, { status });
+  mockMessages = mockMessages.map((m) => (m.id === id ? { ...m, status } : m)); return mockMessages;
+}
+let mockOff: TimeOff[] = [{ id: 'o1', chefId: 'u5', chefName: 'Karim', from: '2026-12-24', until: '2026-12-27', reason: 'Holidays' }];
+export async function timeOff(): Promise<TimeOff[]> {
+  if (REMOTE) return fromServer<TimeOff[]>('/v1/timeoff');
+  return session?.admin ? mockOff : mockOff.filter((o) => o.chefId === session?.id);
+}
+export async function addTimeOff(o: { from: string; until: string; reason: TimeOff['reason']; note?: string; chefId?: string }): Promise<TimeOff[]> {
+  if (REMOTE) return send<TimeOff[]>('POST', '/v1/timeoff', o);
+  const chefId = o.chefId || session!.id;
+  mockOff = [...mockOff, { id: 'o' + Date.now(), chefId, chefName: mock.chefs.find((c) => c.id === chefId)?.name || session!.name, from: o.from, until: o.until, reason: o.reason, note: o.note }].sort((a, b) => a.from.localeCompare(b.from));
+  return timeOff();
+}
+export async function removeTimeOff(id: string): Promise<TimeOff[]> {
+  if (REMOTE) return send<TimeOff[]>('DELETE', `/v1/timeoff/${id}`);
+  mockOff = mockOff.filter((o) => o.id !== id); return timeOff();
+}

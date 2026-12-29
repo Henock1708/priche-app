@@ -6,6 +6,7 @@ import { chefMonth, currentUser, hasWhatsApp, openWhatsApp, today } from '../../
 import { ChefMonth } from '../../data/types';
 import { Button, Card, Chip, Icon, Label, Note, T, Title } from '../../components/ui';
 import { colors, radius } from '../../theme';
+import { TimeOffSection } from '../admin/Admin3';
 
 const shift = (month: string, n: number) => { const [y, m] = month.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso + 'T12:00:00').toLocaleDateString(locale(), o);
@@ -58,6 +59,7 @@ export default function Month() {
             {v.past ? <Chip label="Done" kind="ok" /> : <Chip label="Coming" kind="line" />}
           </View>
         ))}
+        <View style={{ marginTop: 10 }}><TimeOffSection /></View>
         {hasWhatsApp() && data.done ? <Button title="Send my recap to Priche" variant="outline" onPress={sendRecap} icon={<Icon name="chat" size={18} />} /> : null}
       </> : null}
     </ScrollView>

@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { t, locale } from '../../i18n';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { adminBilling, adminChefPay, chefChoices, createMission, listPlayers, today } from '../../api';
+import { adminBilling, adminChefPay, adminRemindInvoice, adminSendInvoice, chefChoices, createMission, listPlayers, today } from '../../api';
+import { ask } from './Admin3';
 import { Billing, BillingInvoice, ChefPay, Meal } from '../../data/types';
 import { Button, Card, Chip, Chips, Field, Icon, Label, Note, Section, T, Title } from '../../components/ui';
 import { Route, useNav } from '../../nav';
@@ -32,7 +33,10 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: 'am
   );
 }
 
-function InvoiceRow({ i }: { i: BillingInvoice }) {
+function InvoiceRow({ i, reload }: { i: BillingInvoice; reload?: () => void }) {
+  const [msg, setMsg] = useState('');
+  const act = i.status === 'Draft' ? { label: 'Send', run: () => adminSendInvoice(i.id), done: 'Sent. The player gets a notification.', q: 'Send this invoice to the player?' }
+    : i.status === 'Overdue' || i.status === 'Sent' ? { label: 'Remind', run: () => adminRemindInvoice(i.id), done: 'Reminder sent to the player.', q: 'Send a payment reminder to the player?' } : null;
   const kind = i.status === 'Overdue' ? 'amber' : i.status === 'Paid' ? 'ok' : 'line';
   const label = { Draft: 'To send', Sent: 'Waiting', Overdue: 'Overdue', Paid: 'Paid' }[i.status];
   return (
@@ -41,13 +45,21 @@ function InvoiceRow({ i }: { i: BillingInvoice }) {
         <T bold>{i.client || i.number}</T>
         <T muted size={12}>{[i.number, i.status === 'Paid' && i.paidOn ? t('paid {day}', { day: fmt(i.paidOn) }) : i.dueDate ? t('due {day}', { day: fmt(i.dueDate) }) : ''].filter(Boolean).join(' · ')}</T>
       </View>
-      <View style={{ alignItems: 'flex-end', gap: 4 }}><T bold>{eur(i.amount)}</T><Chip label={label} kind={kind} /></View>
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+        <T bold>{eur(i.amount)}</T>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {act && reload ? <Chip label={act.label} kind="green" onPress={() => ask(t(act.q), `${i.number} · ${i.client} · ${eur(i.amount)}`, () => { act.run().then(() => { setMsg(t(act.done)); reload(); }).catch((e) => setMsg(t(e.message))); })} /> : null}
+          <Chip label={label} kind={kind} />
+        </View>
+        {msg ? <T size={11} color={colors.green} bold>{msg}</T> : null}
+      </View>
     </View>
   );
 }
 
 // ---- Billing
 export function AdminBilling() {
+  const nav = useNav();
   const { data, error, reload } = useLoad<Billing>(adminBilling, []);
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
@@ -59,11 +71,12 @@ export function AdminBilling() {
           <Tile label="TO SEND" value={eur(data.totals.toSend)} />
           <Tile label="PAID THIS MONTH" value={eur(data.totals.paidThisMonth)} />
         </View>
-        {data.invoices.overdue.length ? <Section title={t('OVERDUE')}>{data.invoices.overdue.map((i) => <InvoiceRow key={i.id} i={i} />)}</Section> : null}
-        {data.invoices.toSend.length ? <Section title={t('DRAFTS TO SEND')}>{data.invoices.toSend.map((i) => <InvoiceRow key={i.id} i={i} />)}</Section> : null}
-        {data.invoices.waiting.length ? <Section title={t('SENT, WAITING FOR PAYMENT')}>{data.invoices.waiting.map((i) => <InvoiceRow key={i.id} i={i} />)}</Section> : null}
+        {data.invoices.overdue.length ? <Section title={t('OVERDUE')}>{data.invoices.overdue.map((i) => <InvoiceRow key={i.id} i={i} reload={reload} />)}</Section> : null}
+        {data.invoices.toSend.length ? <Section title={t('DRAFTS TO SEND')}>{data.invoices.toSend.map((i) => <InvoiceRow key={i.id} i={i} reload={reload} />)}</Section> : null}
+        {data.invoices.waiting.length ? <Section title={t('SENT, WAITING FOR PAYMENT')}>{data.invoices.waiting.map((i) => <InvoiceRow key={i.id} i={i} reload={reload} />)}</Section> : null}
 
         <Section title={t('PLANS NOT FULLY INVOICED')}>
+          <Chip label="Open the plans to invoice them" kind="green" onPress={() => nav.push({ name: 'AdminPlans' })} />
           {data.plans.length ? data.plans.map((p) => (
             <View key={p.id} style={{ gap: 2, paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.line }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><T bold style={{ flex: 1 }}>{p.name}</T><T bold color={colors.amber}>{eur(p.left)}</T></View>
@@ -91,7 +104,7 @@ export function AdminBilling() {
           ))}
         </Section> : null}
         {data.invoices.paid.length ? <Section title={t('PAID THIS MONTH')}>{data.invoices.paid.map((i) => <InvoiceRow key={i.id} i={i} />)}</Section> : null}
-        <T muted size={12}>{t('Invoices are made and sent from Airtable. The app shows where each one stands.')}</T>
+        <T muted size={12}>{t('Create an invoice from its plan (Plans), then send it from here. The PDF is still added in Airtable.')}</T>
       </>}
     </ScrollView>
   );
@@ -223,7 +236,12 @@ export function AdminMission() {
 export function AdminMore() {
   const nav = useNav();
   const items: { route: Route; icon: string; title: string; sub: string }[] = [
+    { route: { name: 'AdminNewVisit' }, icon: 'calendar', title: 'Add visits', sub: 'Extra days for a client with a plan' },
     { route: { name: 'AdminMission' }, icon: 'plus', title: 'New one-off mission', sub: 'Client outside a plan, city, days, chef' },
+    { route: { name: 'AdminPlans' }, icon: 'book', title: 'Plans', sub: 'Create, extend, invoice. Plans ending soon' },
+    { route: { name: 'AdminMessages' }, icon: 'chat', title: 'Messages from nutritionists', sub: 'Answer them from the app' },
+    { route: { name: 'AdminTimeOff' }, icon: 'clock', title: 'Chefs availability', sub: 'Holidays and days off' },
+    { route: { name: 'AdminAccounts' }, icon: 'users', title: 'App accounts', sub: 'Who can log in, first passwords' },
     { route: { name: 'AdminChefs' }, icon: 'chef', title: "Chefs' pay", sub: 'Visits done per chef and amount for the month' },
     { route: { name: 'Players' }, icon: 'users', title: 'Clients', sub: 'Profiles, allergies, tastes' },
     { route: { name: 'ChefMonth' }, icon: 'calendar', title: 'My visits as a chef', sub: 'For admins who also cook' },
@@ -240,7 +258,7 @@ export function AdminMore() {
           <Icon name="chev" size={18} color={colors.muted} />
         </Card>
       ))}
-      <Note title="Airtable" text={t('Invoices, plans and new accounts are still made in Airtable. The app shows and follows them.')} />
+      <Note title="Airtable" text={t('Everything you change here is saved in Airtable too. Invoice PDFs are still added in Airtable.')} />
     </ScrollView>
   );
 }

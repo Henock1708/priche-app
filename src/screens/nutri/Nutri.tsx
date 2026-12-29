@@ -221,6 +221,7 @@ function NoteRow({ n }: { n: ReturnType<typeof listNotes>[number] }) {
         <T bold size={13}>{n.playerId ? getPlayer(n.playerId)?.name : t('All chefs')}</T><T muted size={12}>{day(n.date)}</T>
       </View>
       <T>{n.text}</T>
+      {n.reply ? <View style={{ backgroundColor: colors.greenSoft, borderRadius: radius.sm, padding: 10, marginTop: 4 }}><T size={13}><T bold size={13}>{t('Priche')}</T> · {n.reply}</T></View> : null}
     </View>
   );
 }

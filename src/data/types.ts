@@ -82,6 +82,7 @@ export interface NutriNote {
   text: string; // Nutritionist messages › Message
   date: string; // Nutritionist messages › Date
   author: string; // Nutritionist messages › From
+  reply?: string; // Nutritionist messages › Priche reply
 }
 
 export interface Invoice {
@@ -138,13 +139,14 @@ export interface PlanRow {
   requestStatus?: RequestStatus; requestedBy?: string; requestNote?: string; requestedOn?: string; instructions?: string;
   done: boolean; away?: AwayReason; dishes: number; amount: number;
   dayBefore?: MatchRef; matchDay?: MatchRef;
+  chefOff?: { name: string; reason: string }[];
 }
-export interface Planning { visits: PlanRow[]; chefs: { id: string; name: string }[] }
+export interface Planning { visits: PlanRow[]; chefs: { id: string; name: string }[]; timeOff?: TimeOff[] }
 export interface Overview {
   month: string;
   figures: { visitsDone: number; visitsPlanned: number; activePlayers: number; revenue: number; openRequests: number };
   chefs: { id: string; name: string; visits: number }[];
-  alerts: { noDish: PlanRow[]; openRequests: PlanRow[]; awayButVisit: PlanRow[]; noChef: PlanRow[] };
+  alerts: { noDish: PlanRow[]; openRequests: PlanRow[]; awayButVisit: PlanRow[]; noChef: PlanRow[]; chefOff?: PlanRow[]; plansEnding?: Plan[] };
 }
 export interface ChefMonth {
   month: string; total: number; done: number; people: number;
@@ -182,3 +184,17 @@ export interface TeamRow {
   lastDish?: { name: string; date: string; photo?: any }; away?: { from: string; until: string; reason: AwayReason };
 }
 export interface ChefGuide { contract?: { url: string; name: string }; acceptedOn?: string }
+
+export interface TimeOff { id: string; chefId: string; chefName: string; from: string; until: string; reason: 'Holidays' | 'Not available' | 'Sick' | 'Other'; note?: string }
+export interface Plan {
+  id: string; name: string; clientIds: string[]; clients: string[]; start?: string; end?: string; status: 'Upcoming' | 'Active' | 'Ended' | 'Cancelled';
+  billing: 'Fixed price' | 'Per visit & meal'; price?: number; pricePerVisit?: number; pricePerMeal?: number; peopleIncluded?: number; extraPerPerson?: number; visitsPerWeek?: number;
+  chefVisits: number; meals: number; due: number; invoiced: number; left: number; daysLeft?: number;
+}
+export interface PlanInput { clientIds: string[]; start: string; end: string; billing: Plan['billing']; price?: string; pricePerVisit?: string; pricePerMeal?: string; peopleIncluded?: string; extraPerPerson?: string; visitsPerWeek?: string; vat?: string; notes?: string }
+export type AccountState = 'off' | 'active' | 'waiting' | 'noPassword';
+export interface Accounts {
+  team: { id: string; name: string; email: string; role: string; state: AccountState }[];
+  clients: { id: string; name: string; email: string; state: AccountState; family?: string }[];
+}
+export interface AdminMessage { id: string; text: string; date: string; author: string; player?: string; topic?: string; status: 'New' | 'Handled'; reply?: string }

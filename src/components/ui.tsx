@@ -74,12 +74,12 @@ export function Card({ children, style, dark, onPress }: { children: React.React
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={[base, style]}>{children}</Pressable> : <View style={[base, style]}>{children}</View>;
 }
 
-export function Field({ label, value, onChangeText, multiline, placeholder, keyboardType, secure, grow }: { grow?: boolean; label: string; value: string; onChangeText: (t: string) => void; multiline?: boolean; placeholder?: string; keyboardType?: 'default' | 'numeric' | 'email-address'; secure?: boolean }) {
+export function Field({ label, value, onChangeText, multiline, placeholder, keyboardType, secure, grow, autoCapitalize }: { grow?: boolean; label: string; value: string; onChangeText: (t: string) => void; multiline?: boolean; placeholder?: string; keyboardType?: 'default' | 'numeric' | 'email-address'; secure?: boolean; autoCapitalize?: 'none' | 'sentences' }) {
   return (
     <View style={{ gap: 6, flex: grow ? 1 : undefined, minWidth: 0 }}>
       <Label>{label}</Label>
       <TextInput accessibilityLabel={t(label)} value={value} onChangeText={onChangeText} multiline={multiline} placeholder={placeholder} placeholderTextColor={colors.muted}
-        keyboardType={keyboardType} autoCapitalize="none" secureTextEntry={secure}
+        keyboardType={keyboardType} autoCapitalize={autoCapitalize ?? 'none'} secureTextEntry={secure}
         style={[styles.input, multiline && { height: 72, textAlignVertical: 'top', paddingTop: 10 }]} />
     </View>
   );
