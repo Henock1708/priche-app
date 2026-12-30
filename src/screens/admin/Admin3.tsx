@@ -132,7 +132,8 @@ function PlanCard({ p, soon, reload }: { p: Plan; soon: boolean; reload: () => v
     } catch (e: any) { setMsg(t(e.message)); } finally { setBusy(''); }
   }
   return (
-    <Card onPress={() => setOpen(!open)} style={{ gap: 6, borderColor: soon ? colors.amber : colors.line }}>
+    <Card style={{ gap: 6, borderColor: soon ? colors.amber : colors.line }}>
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
         <T bold size={15} style={{ flex: 1 }}>{p.clients.join(' & ')}</T>
         <Chip label={STATUS[p.status].label} kind={STATUS[p.status].kind} />
@@ -142,8 +143,9 @@ function PlanCard({ p, soon, reload }: { p: Plan; soon: boolean; reload: () => v
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <Chip label={t('{n} chef visits', { n: p.chefVisits })} kind="line" />
         <Chip label={t('{n} meals', { n: p.meals })} kind="line" />
-        {p.left > 0 ? <Chip label={t('{a} to invoice', { a: eur(p.left) })} kind="amber" /> : <Chip label="Invoiced" kind="ok" />}
+        {p.left > 0 ? <Chip label={t('{a} to invoice', { a: eur(p.left) })} kind="amber" /> : <Chip label={t('Invoiced')} kind="ok" />}
       </View>
+      </Pressable>
       {open ? (
         <View style={{ gap: 10, marginTop: 6 }}>
           <T size={13}>{p.billing === 'Fixed price' ? t('Fixed price: {a}', { a: eur(p.price || 0) }) : t('{v} per chef visit, {m} per meal', { v: eur(p.pricePerVisit || 0), m: eur(p.pricePerMeal || 0) })}
@@ -253,19 +255,20 @@ function AccountRow({ kind, a, onSaved }: { kind: 'team' | 'client'; a: { id: st
     try { onSaved(await adminUpdateAccount(kind, a.id, change)); setMsg(t(done)); setPw(''); } catch (e: any) { setMsg(t(e.message)); } finally { setBusy(false); }
   }
   return (
-    <Card onPress={() => setOpen(!open)} style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+    <Card style={{ gap: 6 }}>
+      {/* only the top line opens and closes the card: tapping a field inside must not close it */}
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1 }}><T bold>{a.name}</T><T muted size={12}>{[a.role && t(a.role), a.email || t('no email'), a.family && t('family: {name}', { name: a.family })].filter(Boolean).join(' · ')}</T></View>
         <Chip label={STATE[a.state].label} kind={STATE[a.state].kind} />
-      </View>
+      </Pressable>
       {open ? (
         <View style={{ gap: 10, marginTop: 6 }}>
-          <Field label="EMAIL" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-          {email !== a.email ? <Button title="Save the email" variant="outline" disabled={busy} onPress={() => save({ email }, 'Email saved.')} /> : null}
-          <Field label="FIRST PASSWORD" value={pw} onChangeText={setPw} autoCapitalize="none" placeholder={t('At least 8 characters')} />
+          <Field label={t('EMAIL')} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+          {email !== a.email ? <Button title={t('Save the email')} variant="outline" disabled={busy} onPress={() => save({ email }, 'Email saved.')} /> : null}
+          <Field label={t('FIRST PASSWORD')} value={pw} onChangeText={setPw} autoCapitalize="none" placeholder={t('At least 8 characters')} />
           <T muted size={12}>{t('Give it to them in person or by message. At first login they choose their own; this one stops working.')}</T>
-          <Button title={busy ? 'Saving…' : a.state === 'off' ? 'Give access' : 'Set this first password'} variant="green" disabled={busy || pw.length < 8} onPress={() => save({ firstPassword: pw, ...(email !== a.email ? { email } : {}) }, 'Access ready. Send them the app link and this password.')} />
-          {a.state !== 'off' ? <Chip label="Remove access" kind="line" onPress={() => ask(t('Remove access?'), a.name, () => save({ appAccess: false }, 'Access removed.'))} /> : null}
+          <Button title={busy ? t('Saving…') : a.state === 'off' ? t('Give access') : t('Set this first password')} variant="green" disabled={busy || pw.length < 8} onPress={() => save({ firstPassword: pw, ...(email !== a.email ? { email } : {}) }, 'Access ready. Send them the app link and this password.')} />
+          {a.state !== 'off' ? <Chip label={t('Remove access')} kind="line" onPress={() => ask(t('Remove access?'), a.name, () => save({ appAccess: false }, 'Access removed.'))} /> : null}
           {msg ? <T size={13} color={colors.green} bold>{msg}</T> : null}
         </View>
       ) : null}
@@ -282,7 +285,7 @@ export function AdminAccounts() {
     <ScrollView contentContainerStyle={{ padding: 20, gap: 10, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Title text={t('App |accounts')} size={32} />
       <Chips>
-        <Chip label="Team" kind={tab === 'team' ? 'green' : 'line'} onPress={() => setTab('team')} />
+        <Chip label={t('Team')} kind={tab === 'team' ? 'green' : 'line'} onPress={() => setTab('team')} />
         <Chip label="Clients" kind={tab === 'client' ? 'green' : 'line'} onPress={() => setTab('client')} />
       </Chips>
       {error ? <Card><T color={colors.amber}>{error}</T></Card> : !data ? <ActivityIndicator color={colors.green} /> : list.map((a) => <AccountRow key={a.id} kind={tab} a={a} onSaved={setData} />)}
