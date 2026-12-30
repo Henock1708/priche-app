@@ -730,4 +730,6 @@ export const fr: Record<string, string> = {
   "{name} loses access to the app and is removed from all players. Past visits and pay stay. You can undo it.": "{name} perd l'accès à l'app et est retiré de tous les joueurs. Les passages et la paie passés restent. Tu peux annuler.",
   "Done. Removed from the team.": "C'est fait, retiré de l'équipe.",
   "NO LONGER WITH PRICHE": "NE TRAVAILLENT PLUS AVEC PRICHE",
+  "Download the invoice (PDF)": "Télécharger la facture (PDF)",
+  "The invoice opens in the real app.": "La facture s'ouvre dans la vraie app.",
 };

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { t, locale } from '../../i18n';
 import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
-import { chefNamesOf, currentUser, dishesOfPlayer, sendReferral, getInvoice, getPlayer, invoicesOf, payInvoice, rateDish, requestDays, savePreferences, setAway, upcomingFor, today, REMOTE } from '../../api';
+import { chefNamesOf, currentUser, dishesOfPlayer, sendReferral, getInvoice, getPlayer, invoicesOf, openInvoice, payInvoice, rateDish, requestDays, savePreferences, setAway, upcomingFor, today, REMOTE } from '../../api';
 import { AwayReason, Dish, Meal, Verdict, Visit } from '../../data/types';
 import { Button, Card, Chip, Chips, Field, Icon, Label, Note, Section, T, Title, pic, dayLabel } from '../../components/ui';
 import { WhatsAppButton } from '../../components/WhatsApp';
@@ -270,6 +270,7 @@ const METHODS = [
 ];
 
 export function Pay({ id }: { id: string }) {
+  const [pdfMsg, setPdfMsg] = useState('');
   const nav = useNav();
   const inv = getInvoice(id);
   const [method, setMethod] = useState('card');
@@ -286,6 +287,8 @@ export function Pay({ id }: { id: string }) {
           <T bold>{t('Total')}</T><Title text={eur(inv.amount)} size={28} />
         </View>
       </View>
+      <Button title={t('Download the invoice (PDF)')} variant="outline" onPress={() => openInvoice(inv.id).catch((e) => setPdfMsg(t(e.message)))} />
+      {pdfMsg ? <T size={12} color={colors.amber}>{pdfMsg}</T> : null}
 
       {inv.status === 'Paid' ? (
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: colors.greenSoft, borderRadius: radius.md, padding: 14 }}>

@@ -344,6 +344,12 @@ export async function setPhase(playerId: string, phase: Phase | null, until?: st
   if (REMOTE) await http('PATCH', `/v1/clients/${playerId}/phase`, { phase, until });
   const p = getPlayer(playerId); if (p) { p.phase = phase || undefined; p.phaseUntil = phase ? until : undefined; } emit();
 }
+/** Opens the invoice in the Priche design, ready to save as PDF. */
+export async function openInvoice(invoiceId: string) {
+  if (!REMOTE) throw new Error('The invoice opens in the real app.');
+  const { url } = await http<{ url: string }>('POST', `/v1/invoices/${invoiceId}/link`, {});
+  if (Platform.OS === 'web') window.open(url, '_blank'); else await Linking.openURL(url);
+}
 export async function openReport(playerId: string, from: string, to: string) {
   if (!REMOTE) throw new Error('The report opens in the real app, with the real dishes.');
   const { url } = await http<{ url: string }>('POST', `/v1/reports/${playerId}`, { from, to });

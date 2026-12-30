@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { t, locale } from '../../i18n';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { adminBilling, adminChefPay, adminRemindInvoice, adminSendInvoice, chefChoices, createMission, listPlayers, today } from '../../api';
+import { adminBilling, adminChefPay, openInvoice, adminRemindInvoice, adminSendInvoice, chefChoices, createMission, listPlayers, today } from '../../api';
 import { ask } from './Admin3';
 import { Billing, BillingInvoice, ChefPay, Meal } from '../../data/types';
 import { Button, Card, Chip, Chips, Field, Icon, Label, Note, Section, T, Title } from '../../components/ui';
@@ -49,6 +49,7 @@ function InvoiceRow({ i, reload }: { i: BillingInvoice; reload?: () => void }) {
         <T bold>{eur(i.amount)}</T>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {act && reload ? <Chip label={act.label} kind="green" onPress={() => ask(t(act.q), `${i.number} · ${i.client} · ${eur(i.amount)}`, () => { act.run().then(() => { setMsg(t(act.done)); reload(); }).catch((e) => setMsg(t(e.message))); })} /> : null}
+          <Chip label="PDF" kind="line" onPress={() => openInvoice(i.id).catch((e) => setMsg(t(e.message)))} />
           <Chip label={label} kind={kind} />
         </View>
         {msg ? <T size={11} color={colors.green} bold>{msg}</T> : null}
