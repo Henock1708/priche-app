@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { t, locale } from '../../i18n';
-import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { chefNamesOf, currentUser, dishesOfPlayer, sendReferral, getInvoice, getPlayer, invoicesOf, payInvoice, rateDish, requestDays, savePreferences, setAway, upcomingFor, today, REMOTE } from '../../api';
 import { AwayReason, Dish, Meal, Verdict, Visit } from '../../data/types';
 import { Button, Card, Chip, Chips, Field, Icon, Label, Note, Section, T, Title, pic, dayLabel } from '../../components/ui';
@@ -89,6 +89,7 @@ export function ClientHome() {
 export function ClientRequest() {
   const nav = useNav();
   const p = me();
+  const wide = false; // the app is a phone-width column, even on a computer: two days per row
   const plan = p.plan;
   const perWeek = plan?.visitsPerWeek;
   const included = plan?.peopleIncluded || 1;
@@ -128,7 +129,7 @@ export function ClientRequest() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: 30, width: '100%', maxWidth: 1100, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         <Title text={t('Plan your |chef days')} size={32} />
         <T muted>{t('Pick the days that suit you around training and matches, set the number of people, then send. Priche confirms each day with your chef.')}</T>
         {perWeek ? (
@@ -152,14 +153,14 @@ export function ClientRequest() {
                 <T size={24} style={{ fontFamily: fonts.serif }}>{weekTitle(w)}</T>
                 {perWeek ? <T size={13} color={count > perWeek ? colors.amber : colors.muted}>{t('{n} of {max} visits', { n: count, max: perWeek })}{count > perWeek ? ` · ${t('{n} more than your plan', { n: count - perWeek })}` : ''}</T> : null}
               </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {w.filter((d) => d >= first).map((d) => {
+              <View style={{ flexDirection: 'row', flexWrap: wide ? 'nowrap' : 'wrap', gap: 6 }}>
+                {(wide ? w : w.filter((d) => d >= first)).map((d) => {
                   const m = matchOn.get(d), before = matchOn.get(add(d, 1));
                   const past = d < first, booked = taken.has(d), away = m?.home === false;
                   const on = !!picked[d], ppl = picked[d] || included;
                   const fg = on ? colors.onDark : colors.ink, mut = on ? colors.onDarkMuted : colors.muted;
                   return (
-                    <View key={d} style={{ width: '48.6%', minHeight: 118, padding: 11, gap: 6, borderRadius: radius.sm, borderWidth: 1, borderStyle: booked ? 'dashed' : 'solid',
+                    <View key={d} style={{ ...(wide ? { flex: 1, minWidth: 0, minHeight: 178 } : { width: '48.6%', minHeight: 118 }), padding: 11, gap: 6, borderRadius: radius.sm, borderWidth: 1, borderStyle: booked ? 'dashed' : 'solid',
                       borderColor: on ? colors.green : m ? colors.sand : colors.line, backgroundColor: on ? colors.green : m ? colors.sand : colors.card, opacity: past ? 0.45 : 1 }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
                         <T size={13} color={mut}>{fmt(d, { weekday: 'short' })}</T>
@@ -170,13 +171,13 @@ export function ClientRequest() {
                       <View style={{ marginTop: 'auto', gap: 6 }}>
                         {past ? null : booked ? <T size={12} color={mut}>{t('Already planned')}</T> : away ? <T size={12} color={mut}>{t('Away match, no visit')}</T> : (
                           <Pressable onPress={() => toggle(d)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t('chef visit')} ${fmt(d)}`}
-                            style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7, paddingHorizontal: 9, borderWidth: 1, borderRadius: 8, borderColor: on ? colors.onDark : colors.line }}>
-                            <T size={13} color={on ? colors.onDark : colors.muted}>{t('chef visit')}</T><T size={13} color={on ? colors.onDark : colors.muted}>{on ? '✓' : '+'}</T>
+                            style={{ alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', gap: 4, paddingVertical: 7, paddingHorizontal: 9, borderWidth: 1, borderRadius: 8, borderColor: on ? colors.onDark : colors.line }}>
+                            <T size={wide ? 12 : 13} numberOfLines={1} style={{ flexShrink: 1 }} color={on ? colors.onDark : colors.muted}>{t('chef visit')}</T><T size={13} color={on ? colors.onDark : colors.muted}>{on ? '✓' : '+'}</T>
                           </Pressable>
                         )}
                         {on ? (
                           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <T size={11} color={mut}>{t('people')}{extra && ppl > included ? ` · +${eur((ppl - included) * extra)}` : ''}</T>
+                            <T size={11} numberOfLines={2} style={{ flexShrink: 1 }} color={mut}>{wide ? '' : t('people')}{extra && ppl > included ? ` · +${eur((ppl - included) * extra)}` : ''}</T>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                               <Pressable accessibilityLabel={t('One person fewer')} disabled={ppl <= 1} onPress={() => people(d, -1)} style={[miniBtn, { opacity: ppl <= 1 ? 0.35 : 1 }]}><T color={colors.onDark}>−</T></Pressable>
                               <T bold color={colors.onDark}>{ppl}</T>
