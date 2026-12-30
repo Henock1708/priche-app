@@ -10,8 +10,9 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.priche.app",
       "infoPlist": {
-        "NSCameraUsageDescription": "Priche uses the camera to photograph dishes and grocery receipts.",
-        "NSPhotoLibraryUsageDescription": "Priche lets you choose photos of dishes and receipts."
+        "NSCameraUsageDescription": "Priche uses the camera to photograph the dishes your chef cooks.",
+        "NSPhotoLibraryUsageDescription": "Priche lets you choose photos of dishes from your library.",
+        "ITSAppUsesNonExemptEncryption": false
       },
       "buildNumber": "1"
     },
@@ -37,8 +38,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Priche uses the camera to photograph dishes and grocery receipts.",
-          "photosPermission": "Priche lets you choose photos of dishes and receipts."
+          "cameraPermission": "Priche uses the camera to photograph the dishes your chef cooks.",
+          "photosPermission": "Priche lets you choose photos of dishes from your library."
         }
       ],
       [
