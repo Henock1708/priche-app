@@ -4,7 +4,7 @@ import { t, locale } from '../../i18n';
 import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import {
   addTimeOff, adminAccounts, adminAddVisits, adminCreatePlan, adminInvoiceFromPlan, adminMessages, adminMarkMessage, adminPlans, adminReply, adminSendInvoice,
-  adminUpdateAccount, adminUpdatePlan, chefChoices, currentUser, listPlayers, removeTimeOff, timeOff, today,
+  adminCreateAccount, adminUpdateAccount, adminUpdatePlan, chefChoices, currentUser, listPlayers, removeTimeOff, timeOff, today,
 } from '../../api';
 import { Accounts, AccountState, AdminMessage, Meal, Plan, PlanInput, TimeOff } from '../../data/types';
 import { Button, Card, Chip, Chips, Field, Icon, Label, Note, T, Title } from '../../components/ui';
@@ -275,19 +275,75 @@ function AccountRow({ kind, a, onSaved }: { kind: 'team' | 'client'; a: { id: st
     </Card>
   );
 }
+function NewAccountForm({ kind, team, onDone }: { kind: 'team' | 'client'; team: Accounts['team']; onDone: (x?: Accounts) => void }) {
+  const [role, setRole] = useState<'Chef' | 'Nutritionist' | 'Admin'>('Chef');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [club, setClub] = useState('');
+  const [city, setCity] = useState('');
+  const [chefs, setChefs] = useState<string[]>([]);
+  const [nutris, setNutris] = useState<string[]>([]);
+  const [shortJob, setShortJob] = useState(false);
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const flip = (list: string[], set: (x: string[]) => void, id: string) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  async function create() {
+    setBusy(true); setError('');
+    try {
+      onDone(await adminCreateAccount(kind === 'team' ? { kind, name, email: email.trim(), role, firstPassword: pw || undefined }
+        : { kind, name, email: email.trim(), club, city, chefs, nutritionists: nutris, shortJob, firstPassword: pw || undefined }));
+    } catch (e: any) { setError(t(e.message)); } finally { setBusy(false); }
+  }
+  const cooks = team.filter((m) => m.role === 'Chef' || m.role === 'Admin'), nutriList = team.filter((m) => m.role === 'Nutritionist');
+  return (
+    <Card style={{ gap: 10, borderColor: colors.green }}>
+      <T bold>{kind === 'team' ? t('New team member') : t('New player or client')}</T>
+      {kind === 'team' ? (
+        <View style={{ gap: 6 }}><Label>{t('ROLE')}</Label>
+          <Chips>{(['Chef', 'Nutritionist', 'Admin'] as const).map((r) => <Chip key={r} label={t(r)} kind={r === role ? 'green' : 'line'} onPress={() => setRole(r)} />)}</Chips></View>
+      ) : (
+        <Chips>
+          <Chip label={t('Long term')} kind={!shortJob ? 'green' : 'line'} onPress={() => setShortJob(false)} />
+          <Chip label={t('One-off job')} kind={shortJob ? 'green' : 'line'} onPress={() => setShortJob(true)} />
+        </Chips>
+      )}
+      <Field label={t('NAME')} value={name} onChangeText={setName} placeholder={kind === 'team' ? 'Ana Silva' : 'Malik Tillman'} />
+      <Field label={t('EMAIL')} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="nom@exemple.com" />
+      {kind === 'client' ? <>
+        <Field label={t('CLUB')} value={club} onChangeText={setClub} placeholder="KV Mechelen" />
+        <Field label={t('CITY')} value={city} onChangeText={setCity} placeholder="Malines" />
+        <View style={{ gap: 6 }}><Label>{t('USUAL CHEF')}</Label>
+          <Chips>{cooks.map((m) => <Chip key={m.id} label={m.name} kind={chefs.includes(m.id) ? 'green' : 'line'} onPress={() => flip(chefs, setChefs, m.id)} />)}</Chips></View>
+        {nutriList.length ? <View style={{ gap: 6 }}><Label>{t('NUTRITIONIST')}</Label>
+          <Chips>{nutriList.map((m) => <Chip key={m.id} label={m.name} kind={nutris.includes(m.id) ? 'green' : 'line'} onPress={() => flip(nutris, setNutris, m.id)} />)}</Chips></View> : null}
+      </> : null}
+      <Field label={t('FIRST PASSWORD')} value={pw} onChangeText={setPw} autoCapitalize="none" placeholder={t('Optional, at least 8 characters')} />
+      <T muted size={12}>{t('With a first password, the account can log in right away. Without one, you can give access later from this list.')}</T>
+      {error ? <T size={13} color={colors.amber}>{error}</T> : null}
+      <Button title={busy ? t('Saving…') : t('Create the account')} variant="green" disabled={busy || !name.trim() || (!!pw && pw.length < 8)} onPress={create} />
+      <Chip label={t('Cancel')} kind="line" onPress={() => onDone()} />
+    </Card>
+  );
+}
 export function AdminAccounts() {
   const [data, setData] = useState<Accounts | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'team' | 'client'>('team');
   useEffect(() => { adminAccounts().then(setData).catch((e) => setError(t(e.message))); }, []);
   const list = tab === 'team' ? data?.team || [] : data?.clients || [];
+  const [adding, setAdding] = useState(false);
+  const [made, setMade] = useState('');
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 10, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Title text={t('App |accounts')} size={32} />
       <Chips>
-        <Chip label={t('Team')} kind={tab === 'team' ? 'green' : 'line'} onPress={() => setTab('team')} />
-        <Chip label="Clients" kind={tab === 'client' ? 'green' : 'line'} onPress={() => setTab('client')} />
+        <Chip label={t('Team')} kind={tab === 'team' ? 'green' : 'line'} onPress={() => { setTab('team'); setAdding(false); }} />
+        <Chip label={t('Clients')} kind={tab === 'client' ? 'green' : 'line'} onPress={() => { setTab('client'); setAdding(false); }} />
       </Chips>
+      {data && !adding ? <Button title={tab === 'team' ? t('+ New chef, nutritionist or admin') : t('+ New player')} variant="outline" onPress={() => { setAdding(true); setMade(''); }} /> : null}
+      {data && adding ? <NewAccountForm key={tab} kind={tab} team={data.team} onDone={(x) => { setAdding(false); if (x) { setData(x); setMade(t('Account created.')); } }} /> : null}
+      {made ? <T size={13} color={colors.green} bold>{made}</T> : null}
       {error ? <Card><T color={colors.amber}>{error}</T></Card> : !data ? <ActivityIndicator color={colors.green} /> : list.map((a) => <AccountRow key={a.id} kind={tab} a={a} onSaved={setData} />)}
       <T muted size={12}>{t('The app link: https://api.priche.be/app (and the iPhone app once it is published).')}</T>
     </ScrollView>

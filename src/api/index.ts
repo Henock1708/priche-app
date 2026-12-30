@@ -422,6 +422,17 @@ export async function adminUpdateAccount(kind: 'team' | 'client', id: string, ch
   if (change.firstPassword) a.state = 'waiting';
   mockAccounts = { ...mockAccounts }; return mockAccounts;
 }
+export interface NewAccount { kind: 'team' | 'client'; name: string; email?: string; role?: 'Chef' | 'Nutritionist' | 'Admin'; firstPassword?: string;
+  club?: string; city?: string; chefs?: string[]; nutritionists?: string[]; shortJob?: boolean }
+export async function adminCreateAccount(a: NewAccount): Promise<Accounts> {
+  if (REMOTE) return send<Accounts>('POST', '/v1/admin/accounts', a);
+  if (!a.name.trim()) throw new Error('Add a name.');
+  if (a.firstPassword && a.firstPassword.length < 8) throw new Error('The first password needs at least 8 characters.');
+  const state: Accounts['team'][number]['state'] = a.firstPassword ? 'waiting' : 'off';
+  if (a.kind === 'team') mockAccounts.team.push({ id: 'new' + Date.now(), name: a.name.trim(), email: a.email || '', role: a.role || 'Chef', state });
+  else mockAccounts.clients.push({ id: 'new' + Date.now(), name: a.name.trim(), email: a.email || '', state });
+  mockAccounts = { ...mockAccounts }; return mockAccounts;
+}
 let mockMessages: AdminMessage[] = [
   { id: 'm1', text: 'Leo needs more carbs on Thursday and Friday before the match.', date: '2026-12-16', author: 'Julie', player: 'Leo H.', topic: 'Request', status: 'New' },
   { id: 'm2', text: 'The salmon dish was perfect, keep it in the rotation.', date: '2026-12-12', author: 'Julie', player: 'Bouke B.', topic: 'Positive feedback', status: 'Handled', reply: 'Thanks Julie, we keep it.' },
