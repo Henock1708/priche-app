@@ -195,7 +195,7 @@ export interface Plan {
 export interface PlanInput { clientIds: string[]; start: string; end: string; billing: Plan['billing']; price?: string; pricePerVisit?: string; pricePerMeal?: string; peopleIncluded?: string; extraPerPerson?: string; visitsPerWeek?: string; vat?: string; notes?: string }
 export type AccountState = 'off' | 'active' | 'waiting' | 'noPassword';
 export interface Accounts {
-  team: { id: string; name: string; email: string; role: string; state: AccountState }[];
+  team: { id: string; name: string; email: string; role: string; state: AccountState; former?: boolean }[];
   clients: { id: string; name: string; email: string; state: AccountState; family?: string }[];
 }
 export interface AdminMessage { id: string; text: string; date: string; author: string; player?: string; topic?: string; status: 'New' | 'Handled'; reply?: string }

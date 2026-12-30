@@ -412,7 +412,7 @@ let mockAccounts: Accounts = {
   clients: [{ id: 'p2', name: 'Bouke B.', email: '', state: 'off' }, { id: 'p3', name: 'Jordan K.', email: 'jordan@mail.be', state: 'waiting' }, { id: 'p1', name: 'Leo H.', email: 'leo@mail.be', state: 'active', family: 'Emma (partner)' }],
 };
 export async function adminAccounts(): Promise<Accounts> { return REMOTE ? fromServer<Accounts>('/v1/admin/accounts') : mockAccounts; }
-export async function adminUpdateAccount(kind: 'team' | 'client', id: string, change: { email?: string; appAccess?: boolean; firstPassword?: string }): Promise<Accounts> {
+export async function adminUpdateAccount(kind: 'team' | 'client', id: string, change: { email?: string; appAccess?: boolean; firstPassword?: string; former?: boolean }): Promise<Accounts> {
   if (REMOTE) return send<Accounts>('PATCH', `/v1/admin/accounts/${kind}/${id}`, change);
   if (change.firstPassword !== undefined && change.firstPassword.length < 8) throw new Error('The first password needs at least 8 characters.');
   const list = kind === 'team' ? mockAccounts.team : mockAccounts.clients;
@@ -420,6 +420,7 @@ export async function adminUpdateAccount(kind: 'team' | 'client', id: string, ch
   if (change.email !== undefined) a.email = change.email;
   if (change.appAccess !== undefined) a.state = change.appAccess ? (a.state === 'off' ? 'noPassword' : a.state) : 'off';
   if (change.firstPassword) a.state = 'waiting';
+  if (change.former !== undefined && 'role' in a) { (a as Accounts['team'][number]).former = change.former || undefined; if (change.former) a.state = 'off'; }
   mockAccounts = { ...mockAccounts }; return mockAccounts;
 }
 export interface NewAccount { kind: 'team' | 'client'; name: string; email?: string; role?: 'Chef' | 'Nutritionist' | 'Admin'; firstPassword?: string;

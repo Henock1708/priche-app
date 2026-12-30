@@ -723,4 +723,11 @@ export const fr: Record<string, string> = {
   "Add a name.": "Ajoute un nom.",
   "This email already has an account.": "Cette adresse e-mail a déjà un compte.",
   "Choose a chef or a player.": "Choisis un chef ou un joueur.",
+  "Works with Priche again": "Retravaille avec Priche",
+  "Back in the team. Give access again if needed.": "De retour dans l'équipe. Redonne l'accès si besoin.",
+  "No longer works with Priche": "Ne travaille plus avec Priche",
+  "No longer works with Priche?": "Ne travaille plus avec Priche ?",
+  "{name} loses access to the app and is removed from all players. Past visits and pay stay. You can undo it.": "{name} perd l'accès à l'app et est retiré de tous les joueurs. Les passages et la paie passés restent. Tu peux annuler.",
+  "Done. Removed from the team.": "C'est fait, retiré de l'équipe.",
+  "NO LONGER WITH PRICHE": "NE TRAVAILLENT PLUS AVEC PRICHE",
 };

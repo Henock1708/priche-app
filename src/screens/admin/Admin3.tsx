@@ -244,7 +244,7 @@ export function AdminPlanNew() {
 const STATE: Record<AccountState, { label: string; kind: 'ok' | 'amber' | 'line' }> = {
   active: { label: 'Uses the app', kind: 'ok' }, waiting: { label: 'First login to do', kind: 'amber' }, noPassword: { label: 'No password yet', kind: 'amber' }, off: { label: 'No access', kind: 'line' },
 };
-function AccountRow({ kind, a, onSaved }: { kind: 'team' | 'client'; a: { id: string; name: string; email: string; state: AccountState; role?: string; family?: string }; onSaved: (x: Accounts) => void }) {
+function AccountRow({ kind, a, onSaved }: { kind: 'team' | 'client'; a: { id: string; name: string; email: string; state: AccountState; role?: string; family?: string; former?: boolean }; onSaved: (x: Accounts) => void }) {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState(a.email);
   const [pw, setPw] = useState('');
@@ -269,6 +269,10 @@ function AccountRow({ kind, a, onSaved }: { kind: 'team' | 'client'; a: { id: st
           <T muted size={12}>{t('Give it to them in person or by message. At first login they choose their own; this one stops working.')}</T>
           <Button title={busy ? t('Saving…') : a.state === 'off' ? t('Give access') : t('Set this first password')} variant="green" disabled={busy || pw.length < 8} onPress={() => save({ firstPassword: pw, ...(email !== a.email ? { email } : {}) }, 'Access ready. Send them the app link and this password.')} />
           {a.state !== 'off' ? <Chip label={t('Remove access')} kind="line" onPress={() => ask(t('Remove access?'), a.name, () => save({ appAccess: false }, 'Access removed.'))} /> : null}
+          {kind === 'team' ? (a.former
+            ? <Chip label={t('Works with Priche again')} kind="line" onPress={() => save({ former: false }, 'Back in the team. Give access again if needed.')} />
+            : <Chip label={t('No longer works with Priche')} kind="line" onPress={() => ask(t('No longer works with Priche?'),
+                t('{name} loses access to the app and is removed from all players. Past visits and pay stay. You can undo it.', { name: a.name }), () => save({ former: true }, 'Done. Removed from the team.'))} />) : null}
           {msg ? <T size={13} color={colors.green} bold>{msg}</T> : null}
         </View>
       ) : null}
@@ -295,7 +299,7 @@ function NewAccountForm({ kind, team, onDone }: { kind: 'team' | 'client'; team:
         : { kind, name, email: email.trim(), club, city, chefs, nutritionists: nutris, shortJob, firstPassword: pw || undefined }));
     } catch (e: any) { setError(t(e.message)); } finally { setBusy(false); }
   }
-  const cooks = team.filter((m) => m.role === 'Chef' || m.role === 'Admin'), nutriList = team.filter((m) => m.role === 'Nutritionist');
+  const now = team.filter((m) => !m.former), cooks = now.filter((m) => m.role === 'Chef' || m.role === 'Admin'), nutriList = now.filter((m) => m.role === 'Nutritionist');
   return (
     <Card style={{ gap: 10, borderColor: colors.green }}>
       <T bold>{kind === 'team' ? t('New team member') : t('New player or client')}</T>
@@ -334,6 +338,7 @@ export function AdminAccounts() {
   const list = tab === 'team' ? data?.team || [] : data?.clients || [];
   const [adding, setAdding] = useState(false);
   const [made, setMade] = useState('');
+  const [showFormer, setShowFormer] = useState(false);
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 10, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Title text={t('App |accounts')} size={32} />
@@ -344,7 +349,11 @@ export function AdminAccounts() {
       {data && !adding ? <Button title={tab === 'team' ? t('+ New chef, nutritionist or admin') : t('+ New player')} variant="outline" onPress={() => { setAdding(true); setMade(''); }} /> : null}
       {data && adding ? <NewAccountForm key={tab} kind={tab} team={data.team} onDone={(x) => { setAdding(false); if (x) { setData(x); setMade(t('Account created.')); } }} /> : null}
       {made ? <T size={13} color={colors.green} bold>{made}</T> : null}
-      {error ? <Card><T color={colors.amber}>{error}</T></Card> : !data ? <ActivityIndicator color={colors.green} /> : list.map((a) => <AccountRow key={a.id} kind={tab} a={a} onSaved={setData} />)}
+      {error ? <Card><T color={colors.amber}>{error}</T></Card> : !data ? <ActivityIndicator color={colors.green} /> : list.filter((a) => !('former' in a && a.former)).map((a) => <AccountRow key={a.id} kind={tab} a={a} onSaved={setData} />)}
+      {tab === 'team' && data?.team.some((a) => a.former) ? <>
+        <Pressable onPress={() => setShowFormer(!showFormer)} accessibilityRole="button"><Label>{t('NO LONGER WITH PRICHE')} · {data.team.filter((a) => a.former).length} {showFormer ? '▴' : '▾'}</Label></Pressable>
+        {showFormer ? data.team.filter((a) => a.former).map((a) => <AccountRow key={a.id} kind="team" a={a} onSaved={setData} />) : null}
+      </> : null}
       <T muted size={12}>{t('The app link: https://api.priche.be/app (and the iPhone app once it is published).')}</T>
     </ScrollView>
   );
